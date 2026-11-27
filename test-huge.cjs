@@ -7,7 +7,8 @@ for(const dims of [[1,1,1],[2,2,2],[3,3,3],[7,7,7],[2,3,4],[1,8,2]]){
   const same=()=>{for(let i=0;i<exact.cells.length;i++){const cell=exact.cells[i];assert.equal(lazy.colorAt(cell.face,cell.row,cell.col),state[i],`${dims} ${cell.face} ${cell.row},${cell.col}`);}};
   const legal=exact.legalMoves();same();
   for(let i=0;i<70;i++){const move=legal[Math.floor(random()*legal.length)];state=exact.apply(state,move);lazy.apply([move]);if(i%10===0)same();}same();
-  for(let i=0;i<10;i++){const index=Math.floor(random()*state.length),cell=exact.cells[index];lazy.paint(cell.face,cell.row,cell.col,'*');state=state.slice(0,index)+'*'+state.slice(index+1);}same();
+  const editable=exact.cells.map((cell,index)=>({cell,index})).filter(({cell})=>!lazy.isLocked(cell.face,cell.row,cell.col));
+  for(let i=0;i<10&&editable.length;i++){const {cell,index}=editable[Math.floor(random()*editable.length)];lazy.paint(cell.face,cell.row,cell.col,'*');state=state.slice(0,index)+'*'+state.slice(index+1);}same();
   const saved=lazy.snapshot();const reload=HugeCubeModel.restore(JSON.parse(JSON.stringify(saved)));for(const c of exact.cells)assert.equal(reload.colorAt(c.face,c.row,c.col),lazy.colorAt(c.face,c.row,c.col));
   const answer=lazy.solution();for(const move of answer){state=exact.apply(state,move);lazy.apply([move]);}same();assert(exact.isSolved(state));assert.equal(lazy.turns.length,0);
   lazy.scramble(80,random);state=exact.solved;for(const move of lazy.turns)state=exact.apply(state,move);same();

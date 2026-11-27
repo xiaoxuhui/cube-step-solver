@@ -1,9 +1,15 @@
 importScripts('vendor/cube.js', 'vendor/solve.js', 'core.js?v=allblack1');
 importScripts('cuboid.js?v=centers1');
+importScripts('huge-model.js?v=formula1','vendor/cfop.js','formula-solver.js?v=formula-stop1');
 let initialized=false;
 self.onmessage=event=>{
   const {text,id,dimensions=[3,3,3],history}=event.data;
   try {
+    if(event.data.action==='formula'){
+      self.postMessage({id,kind:'progress',message:'正在计算面先法／CFOP／降阶法的公式阶段…'});
+      const formula=event.data.symbolicState?FormulaSolver.solveSymbolic(HugeCube.HugeCubeModel.restore(event.data.symbolicState)):FormulaSolver.solveExplicit(new Cuboid.CuboidModel(dimensions),text,history);
+      self.postMessage({id,kind:'formula',formula});return;
+    }
     const model=new Cuboid.CuboidModel(dimensions);
     function sendSolution(moves,details={}){
       const groups=event.data.parallel?model.parallelGroups(moves):null;
