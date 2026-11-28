@@ -3,10 +3,11 @@
   const names={U:'上',R:'右',F:'前',D:'下',L:'左',B:'后'},paintNames={w:'白',r:'红',g:'绿',y:'黄',o:'橙',b:'蓝'},hex={w:'#f3f4ef',r:'#ef5966',g:'#43c99a',y:'#f3d358',o:'#f6984c',b:'#508aeb','*':'#07090e','?':'#323d50'};
   const fmt=n=>n.toLocaleString('zh-CN'),$=id=>document.getElementById('huge-'+id);
   let model=null,root=null,centers=['w','r','g','y','o','b'],selected='F',face='F',row=0,col=0,plan=null,cursor=0,start=null,playing=false,animating=false,formulaLocked=false,epoch=0,resetPending=false,scrambleCount=null,view={x:-25,y:-35},sampleRevision=-1,sampleCache=new Map(),prefs={parallel:false,speed:4,animation:true};
+  let manualMotion=null,activeGroup=null;
   const normal=()=>document.querySelector('.workspace');
   function note(text,error=false){$('status').textContent=text;$('status').className='status'+(error?' error':'');}
-  function save(){if(!model)return;try{localStorage.setItem('cube-huge-v1',JSON.stringify({state:model.snapshot(),centers,prefs,scrambleCount,face,row,col}));localStorage.setItem('cube-huge-active','1');}catch{note('浏览器存储空间不足。当前状态仍可使用，刷新前请先完成操作。',true);}}
-  function discard(keepFormula=false){if(!keepFormula)window.cubeFormulaPanel?.clear();plan=null;start=null;cursor=0;playing=false;epoch++;}
+  function save(){if(!model)return;try{localStorage.setItem('cube-huge-v1',JSON.stringify({state:model.snapshot(),centers,prefs,scrambleCount,face,row,col,view,manualJournal:manualMotion?.serialize()}));localStorage.setItem('cube-huge-active','1');return true;}catch{note('浏览器存储空间不足。当前状态仍可使用，刷新前请先完成操作。',true);return false;}}
+  function discard(keepFormula=false,keepManual=false){if(!keepManual)manualMotion?.clear();if(!keepFormula)window.cubeFormulaPanel?.clear();plan=null;start=null;cursor=0;playing=false;epoch++;}
   function color(code){return hex[centers[faces.indexOf(code)]]||hex[code];}
   function colorName(code){return code==='*'?'黑（忽略）':code==='?'?'未填':paintNames[centers[faces.indexOf(code)]];}
   function schedule(moves){return prefs.parallel?model.groups(moves):moves.map(m=>[m]);}
@@ -20,6 +21,7 @@
     for(const id of ['shuffle','solve','solve-parallel','parallel','manual-apply','manual-axis','manual-layer','manual-turn','paint','paint-block','apply-text','clear','mask-empty'])$(id).disabled=locked;
     for(const id of ['demo','random-black','all-black','black-percent','apply-size','size-x','size-y','size-z'])document.getElementById(id).disabled=locked;
     for(const b of root.querySelectorAll('.huge-palette button,.huge-local-grid button'))b.disabled=locked||b.dataset.locked==='1';
+    manualMotion?.update();
     $('record').textContent=`按需计算 · 保存 ${fmt(model.turns.length)} 条层转动、${fmt(model.edits.size)} 个独立填色格子。`;
   }
   function palette(){
@@ -35,6 +37,7 @@
   }
   function sample(f,r,c){if(sampleRevision!==model.revision){sampleRevision=model.revision;sampleCache.clear();}const key=`${f}:${r}:${c}`;if(!sampleCache.has(key))sampleCache.set(key,model.colorAt(f,r,c));return sampleCache.get(key);}
   function draw(group=null,t=0){
+    manualMotion?.draw();
     const canvas=$('canvas'),rect=canvas.getBoundingClientRect(),width=rect.width||500,height=330,dpr=Math.min(2,devicePixelRatio||1);
     if(canvas.width!==Math.round(width*dpr)||canvas.height!==height*dpr){canvas.width=Math.round(width*dpr);canvas.height=height*dpr;}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
@@ -53,15 +56,15 @@
     }
     polygons.sort((a,b)=>a.depth-b.depth);for(const polygon of polygons){ctx.beginPath();polygon.points.forEach((p,i)=>{const perspective=700/(700-p[2]),x=width/2+p[0]*perspective,y=height/2+p[1]*perspective;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.fillStyle=polygon.color;ctx.fill();ctx.strokeStyle='#10131c';ctx.lineWidth=.5;ctx.stroke();}
   }
-  function render(){localGrid();draw();palette();update();save();}
+  function render(){localGrid();draw();palette();update();return save();}
   function manualAxis(){const axis=$('manual-axis').value,a=axes.indexOf(axis);$('manual-layer').max=model.dims[a];$('manual-layer').value=Math.min(Number($('manual-layer').value)||1,model.dims[a]);for(const option of $('manual-turn').options)option.disabled=option.value!=='2'&&!model.square(axis);if(!model.square(axis))$('manual-turn').value='2';$('manual-hint').textContent=`从${{X:'左',Y:'下',Z:'后'}[axis]}侧数层号，正对${{X:'右',Y:'上',Z:'前'}[axis]}侧观察。${model.square(axis)?'允许 90° 和 180°。':'截面不是正方形，只能转 180°。'}`;}
   function generate(){try{discard();scrambleCount=model.scramble();render();note(`本次随机打乱 ${fmt(scrambleCount)} 步。记录完整，可计算还原。整体图为抽样预览，未抽样到的层也有精确记录。`);}catch(e){note(e.message,true);}}
   function randomBlack(){try{const field=document.getElementById('black-percent');if(field.value.trim()==='')throw Error('请输入涂黑比例。');model.black(Number(field.value));discard();render();note('已按指定概率随机涂黑。黑格随转动移动，不参与还原；超大尺寸不逐个统计实际黑格数。');}catch(e){note(e.message,true);}}
   function allBlack(){model.fillBlack();discard();render();note('所有格子已全部涂黑，无需转动。可按行列再填入需要还原的颜色。');}
-  function solve(parallel=false){try{if(parallel){prefs.parallel=true;$('parallel').checked=true;}const moves=model.solution();start=model.snapshot();plan=schedule(moves);cursor=0;update();save();note(`已用逆置换验证 ${fmt(plan.length)} ${prefs.parallel?'组':'步'}还原记录。超大尺寸使用已知记录求解，不保证任意自填颜色都能求解。`);}catch(e){note(e.message,true);}}
+  function solve(parallel=false){try{manualMotion?.clear();if(parallel){prefs.parallel=true;$('parallel').checked=true;}const moves=model.solution();start=model.snapshot();plan=schedule(moves);cursor=0;update();save();note(`已用逆置换验证 ${fmt(plan.length)} ${prefs.parallel?'组':'步'}还原记录。超大尺寸使用已知记录求解，不保证任意自填颜色都能求解。`);}catch(e){note(e.message,true);}}
   async function turn(group,options={}){
-    if(!group.length)return;animating=true;update();
-    try{if(options.animate??prefs.animation){const duration=Math.min(650,800/(options.speed??prefs.speed));await new Promise(resolve=>{let begin=null;function frame(now){if(begin===null)begin=now;const t=Math.min(1,(now-begin)/duration);draw(group,.5-.5*Math.cos(Math.PI*t));if(t<1)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});}model.apply(group);}finally{animating=false;}
+    if(!group.length)return;activeGroup=group;animating=true;update();
+    try{if(options.animate??prefs.animation){const duration=Math.min(650,800/(options.speed??prefs.speed));await new Promise(resolve=>{let begin=null;function frame(now){if(begin===null)begin=now;const t=Math.min(1,(now-begin)/duration);draw(group,.5-.5*Math.cos(Math.PI*t));if(t<1)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});}model.apply(group);}finally{animating=false;activeGroup=null;}
   }
   function restore(){if(!start)return;model=HugeCubeModel.restore(start);sampleRevision=-1;cursor=0;playing=false;epoch++;resetPending=false;render();note('已恢复计算前的尺寸、填色、黑格和转动记录。');}
   async function step(direction){if(animating||!plan||direction>0&&cursor>=plan.length||direction<0&&!cursor)return;
@@ -93,12 +96,14 @@
     $('paint-block').onclick=()=>{try{paintBlock(false);}catch(e){note(e.message,true);}};$('apply-text').onclick=()=>{try{paintBlock(true);}catch(e){note(e.message,true);}};
     $('clear').onclick=()=>{discard();model.reset(true);scrambleCount=null;render();note('已清空。超大尺寸复杂自填状态不保证能求解。');};$('mask-empty').onclick=()=>{model.maskEmpty();discard();render();note('所有未填格已设为黑色忽略。');};
     for(const b of root.querySelectorAll('[data-huge-face]'))b.onclick=()=>{face=b.dataset.hugeFace;row=col=0;localGrid();update();save();};
-    let pointer=null;$('canvas').onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY};$('canvas').setPointerCapture(e.pointerId);};$('canvas').onpointermove=e=>{if(pointer){view.y+=(e.clientX-pointer.x)*.5;view.x-=(e.clientY-pointer.y)*.5;pointer={x:e.clientX,y:e.clientY};if(!animating)draw();}};$('canvas').onpointerup=$('canvas').onpointercancel=()=>pointer=null;
+    let pointer=null;$('canvas').onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY};$('canvas').setPointerCapture(e.pointerId);};$('canvas').onpointermove=e=>{if(pointer){view.y+=(e.clientX-pointer.x)*.5;view.x-=(e.clientY-pointer.y)*.5;pointer={x:e.clientX,y:e.clientY};if(!animating)draw();}};$('canvas').onpointerup=$('canvas').onpointercancel=()=>{pointer=null;save();};
+    manualMotion=new ManualMotion({prefix:'huge-',huge:true,scene:$('canvas'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);draw();},locked:()=>animating||playing||formulaLocked,before:()=>discard(false,true),turn,refresh:render,persist:save,upcoming:()=>activeGroup||(window.cubeFormulaPanel?.result?window.cubeFormulaPanel.steps[window.cubeFormulaPanel.cursor]?.moves:plan?.[cursor])});
     window.addEventListener('resize',()=>{if(model&&!root.hidden&&!animating)draw();});
     for(const id of ['demo','random-black','all-black'])document.getElementById(id).addEventListener('click',e=>{if(!model)return;e.stopImmediatePropagation();e.preventDefault();if(!animating&&!playing)({'demo':generate,'random-black':randomBlack,'all-black':allBlack}[id])();},true);
   }
   function open(dims,options={}){
     dimensions(dims);if(animating||playing)return;mount();discard();model=options.state?HugeCubeModel.restore(options.state):new HugeCubeModel(dims);centers=options.centers||centers;
+    if(options.view&&[options.view.x,options.view.y].every(Number.isFinite))view={...options.view};manualMotion.restore(options.manualJournal);
     prefs={...prefs,...options.prefs};scrambleCount=options.scrambleCount??null;face=faces.includes(options.face)?options.face:'F';row=options.row||0;col=options.col||0;sampleRevision=-1;
     normal().hidden=true;normal().style.display='none';root.hidden=false;root.style.display='block';dims.forEach((n,i)=>document.getElementById('size-'+axes[i].toLowerCase()).value=n);
     document.querySelector('.size-panel').classList.add('huge-active');document.getElementById('size-tag').textContent='超大尺寸';document.getElementById('solver-scope').textContent='超大尺寸自动按需计算，不分配全部格子。支持随机生成、精确行列填色、手动转动及已知记录还原。';
@@ -107,7 +112,7 @@
     $('parallel').checked=prefs.parallel;$('animation').checked=prefs.animation;$('speed').value=prefs.speed;manualAxis();render();note('超大尺寸已应用。'+(model.fixedCenters?'奇数阶每面正中心固定。':'偶数阶中心区域不锁定。')+'可生成随机魔方或按行列定位格子。');
     window.cubeFormulaPanel?.bind({ui:{actions:$('solve').closest('.solve-actions'),body:$('playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(playing||animating)throw Error('请先暂停当前运行。');},input:()=>({symbolicState:model.snapshot(),dimensions:model.dims}),snapshot:()=>model.snapshot(),restore:data=>{model=HugeCubeModel.restore(data);sampleRevision=-1;},enter:()=>discard(true),active:on=>{$('playback').hidden=on;$('status').hidden=on;document.getElementById('formula-status').hidden=!on;},lock:on=>{formulaLocked=on;if(model)update();},refresh:render,turn,isSolved:()=>FormulaSolver.symbolicIsSolved(model),apply:groups=>{let executed=0;for(const group of groups){if(FormulaSolver.symbolicIsSolved(model))break;model.apply(group);executed++;}render();return executed;},speed:()=>prefs.speed,animation:()=>prefs.animation});
   }
-  function close(){if(!model)return;playing=false;epoch++;model=null;root.hidden=true;root.style.display='none';normal().hidden=false;normal().style.display='';document.querySelector('.size-panel').classList.remove('huge-active');try{localStorage.removeItem('cube-huge-active');}catch{}}
+  function close(){if(!model)return;manualMotion?.setActive(false);playing=false;epoch++;model=null;root.hidden=true;root.style.display='none';normal().hidden=false;normal().style.display='';document.querySelector('.size-panel').classList.remove('huge-active');try{localStorage.removeItem('cube-huge-active');}catch{}}
   function restoreSaved(){try{if(localStorage.getItem('cube-huge-active')!=='1')return;const data=JSON.parse(localStorage.getItem('cube-huge-v1'));if(data?.state)open(data.state.dimensions,data);}catch{try{localStorage.removeItem('cube-huge-active');}catch{}}}
   window.HugeCubeApp={open,close,restoreSaved,showError:text=>note(text,true),requires:dims=>dimensions(dims).some(n=>n>200),get active(){return !!model;}};
 })();

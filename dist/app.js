@@ -12,7 +12,7 @@
   const $=id=>document.getElementById(id),cubeEl=$('cube'),net=$('net');
   let activeTurn=null;
   let activeStep=null;
-  let formulaPanel=null,formulaLocked=false;
+  let formulaPanel=null,formulaLocked=false,manualMotion=null,savedManual=null;
   let faceDraftDirty=false;
   $('animation-enabled').checked=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const status=(text,kind='')=>{$('status').textContent=text;$('status').className='status '+kind;};
@@ -20,12 +20,12 @@
   function encoded(){return stickers.map(c=>c==='k'?'*':faces[centers.indexOf(c)]||'?').join('');}
   function fromPattern(text){stickers=[...text].map(c=>c==='*'?'k':faceColor(c));}
   fromPattern(model.solved);
-  function save(){try{localStorage.setItem('cube-step-v1',JSON.stringify({centers,stickers,dimensions:model.dims,history,scrambleCount,parallelEnabled:$('parallel-enabled').checked,animationEnabled:$('animation-enabled').checked,speed:Number($('run-speed').value),blackPercent:Number($('black-percent').value)}));}catch{}}
+  function save(){try{localStorage.setItem('cube-step-v1',JSON.stringify({centers,stickers,dimensions:model.dims,history,scrambleCount,manualJournal:manualMotion?.serialize()||savedManual,view,parallelEnabled:$('parallel-enabled').checked,animationEnabled:$('animation-enabled').checked,speed:Number($('run-speed').value),blackPercent:Number($('black-percent').value)}));return true;}catch{return false;}}
   try{
     const v=JSON.parse(localStorage.getItem('cube-step-v1'));
     if(v){const candidate=new CuboidModel(v.dimensions||[3,3,3]);
       if(v.centers?.length===6&&new Set(v.centers).size===6&&v.centers.every(c=>colors[c]&&c!=='k')&&v.stickers?.length===candidate.cells.length&&v.stickers.every(c=>c===null||colors[c])){
-        model=candidate;centers=v.centers;stickers=v.stickers;history=null;
+        model=candidate;centers=v.centers;stickers=v.stickers;history=null;savedManual=v.manualJournal;if(v.view&&[v.view.x,v.view.y,v.view.z,v.view.scale].every(Number.isFinite)&&v.view.scale>=.65&&v.view.scale<=1.3)view={...v.view};
         if(Array.isArray(v.history)&&model.knownSolution(encoded(),v.history)!==null)history=v.history;
         if(Number.isInteger(v.scrambleCount)&&v.scrambleCount>=0&&v.scrambleCount<=10000)scrambleCount=v.scrambleCount;
         if(Number.isInteger(v.blackPercent)&&v.blackPercent>=0&&v.blackPercent<=100)$('black-percent').value=v.blackPercent;
@@ -36,7 +36,7 @@
     }
   }catch{}
   function snapshot(){return {stickers:[...stickers],history:history?history.map(m=>({...m})):null};}
-  function invalidate(keepFormula=false){if(!keepFormula)formulaPanel?.clear();playing=false;playEpoch++;planStart=null;resetPending=false;moves=[];steps=[];cursor=0;hasPlan=false;$('solver-method').textContent='';updateSteps();}
+  function invalidate(keepFormula=false,keepManual=false){if(!keepManual)manualMotion?.clear();if(!keepFormula)formulaPanel?.clear();playing=false;playEpoch++;planStart=null;resetPending=false;moves=[];steps=[];cursor=0;hasPlan=false;$('solver-method').textContent='';updateSteps();}
   function retainHistory(){if(history&&model.knownSolution(encoded(),history)===null)history=null;}
   function appendHistory(move){
     if(!history)return;
@@ -91,7 +91,7 @@
       cubeEl.append(el);
     });applyView();
   }
-  function applyView(){if(isLarge()){largeView.renderScene({scene:$('scene'),cube:cubeEl,model,stickers,colors,view,rotation:activeTurn});return;}cubeEl.style.transform=`rotateX(${view.x}deg) rotateY(${view.y}deg) rotateZ(${view.z}deg) scale(${view.scale})`;}
+  function applyView(){manualMotion?.draw();if(isLarge()){largeView.renderScene({scene:$('scene'),cube:cubeEl,model,stickers,colors,view,rotation:activeTurn});return;}cubeEl.style.transform=`rotateX(${view.x}deg) rotateY(${view.y}deg) rotateZ(${view.z}deg) scale(${view.scale})`;}
   function moveInfo(move){return typeof move==='string'?{...describe(move),token:move}:model.describe(move);}
   function makeSteps(list){return $('parallel-enabled').checked?model.parallelGroups(list):list.map(move=>[move]);}
   function stepInfo(group){
@@ -120,9 +120,10 @@
     if(document.activeElement!==$('run-speed-number'))$('run-speed-number').value=$('run-speed').value;
     for(const id of ['solve','solve-parallel','parallel-enabled','demo','random-black','all-black','black-percent','clear','mask-empty','apply-size','size-x','size-y','size-z','manual-apply','manual-axis','manual-layer','manual-turn','input-face','face-input','read-face','apply-face'])$(id).disabled=busy||animating||playing||formulaLocked;
     $('solve').textContent=busy?'正在计算…':'计算还原步骤';document.querySelectorAll('#centers select').forEach(el=>el.disabled=busy||animating||playing||formulaLocked);
+    manualMotion?.update();
     const formula=formulaPanel?.summary();if(formula&&!animating){$('net-process-label').textContent=`公式展开图：${formula.label} · ${formula.cursor} / ${formula.total} ${formula.parallel?'组':'步'}`;$('net-process-fill').style.transform=`scaleX(${formula.total?formula.cursor/formula.total:1})`;}
   }
-  function renderAll(){renderPalette();renderNet();renderCube();updateSteps();save();}
+  function renderAll(){renderPalette();renderNet();renderCube();updateSteps();return save();}
   function renderCenters(){
     $('centers').replaceChildren();faces.forEach((face,i)=>{
       const label=document.createElement('label');label.textContent=`${names[face]}面 ${face}`;const sel=document.createElement('select');sel.setAttribute('aria-label',`${names[face]}面目标颜色`);
@@ -300,12 +301,13 @@
     const move={axis,layer,turns:turn==='2'?2:turn==="'"?-1:1};
     invalidate();await animateMove(move);renderAll();status(`已执行 ${moveInfo(move).title}。可以重新计算还原方案。`);
   };
-  $('home-view').onclick=()=>{view={x:-25,y:-35,z:0,scale:1};applyView();};document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view[b.dataset.view.toLowerCase()]+=90;applyView();});
+  $('home-view').onclick=()=>{view={x:-25,y:-35,z:0,scale:1};applyView();save();};document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view[b.dataset.view.toLowerCase()]+=90;applyView();save();});
   let pointer=null;$('scene').onpointerdown=e=>{pointer={id:e.pointerId,x:e.clientX,y:e.clientY};$('scene').setPointerCapture(e.pointerId);};
   $('scene').onpointermove=e=>{if(!pointer||pointer.id!==e.pointerId)return;view.y+=(e.clientX-pointer.x)*.5;view.x-=(e.clientY-pointer.y)*.5;pointer={id:e.pointerId,x:e.clientX,y:e.clientY};applyView();};
-  $('scene').onpointerup=$('scene').onpointercancel=()=>pointer=null;
-  $('scene').addEventListener('wheel',e=>{e.preventDefault();view.scale=Math.max(.65,Math.min(1.3,view.scale-e.deltaY*.001));applyView();},{passive:false});
+  $('scene').onpointerup=$('scene').onpointercancel=()=>{pointer=null;save();};
+  $('scene').addEventListener('wheel',e=>{e.preventDefault();view.scale=Math.max(.65,Math.min(1.3,view.scale-e.deltaY*.001));applyView();save();},{passive:false});
   formulaPanel=new FormulaPanel($('formula-panel'));window.cubeFormulaPanel=formulaPanel;
   window.CubeNormalFormulaAdapter={ui:{actions:$('solve').closest('.solve-actions'),body:$('normal-playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(busy||playing||animating)throw Error('请先暂停当前运行。');model.validate(encoded());},input:()=>({text:encoded(),dimensions:model.dims,history}),snapshot,restore:data=>{stickers=[...data.stickers];history=data.history?data.history.map(m=>({...m})):null;},enter:()=>invalidate(true),active:on=>{$('normal-playback').hidden=on;$('status').hidden=on;$('formula-status').hidden=!on;document.querySelector('.net-view-controls').hidden=on;},lock:on=>{const changed=formulaLocked!==on;formulaLocked=on;if(changed&&!animating){renderPalette();renderNet();}updateSteps();},refresh:renderAll,turn:animateStep,isSolved:()=>model.isSolved(encoded()),apply:groups=>{let state=encoded(),executed=0;for(const group of groups){if(model.isSolved(state))break;state=model.applyGroup(state,group);executed++;for(const m of group)appendHistory(m);}fromPattern(state);renderAll();return executed;},speed:()=>Number($('run-speed').value),animation:()=>$('animation-enabled').checked};
-  renderSize();renderCenters();renderAll();HugeCubeApp.restoreSaved();
+  manualMotion=new ManualMotion({prefix:'',scene:$('scene'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);applyView();},locked:()=>busy||animating||playing||formulaLocked,validate:()=>model.validate(encoded()),before:()=>invalidate(false,true),turn:animateStep,refresh:renderAll,persist:save,upcoming:()=>activeStep||((formulaPanel?.result)?formulaPanel.steps[formulaPanel.cursor]?.moves:hasPlan?steps[cursor]:null)});
+  renderSize();manualMotion.restore(savedManual);renderCenters();renderAll();HugeCubeApp.restoreSaved();
 })();
