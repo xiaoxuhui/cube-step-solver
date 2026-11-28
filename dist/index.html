@@ -17,7 +17,7 @@
   <script src="vendor/cfop.js" defer></script>
   <script src="formula-solver.js?v=formula-stop1" defer></script>
   <script src="formula-ui.js?v=formula-stop1" defer></script>
-  <script src="huge-app.js?v=formula-stop1" defer></script>
+  <script src="huge-app.js?v=manual-position1" defer></script>
   <script src="app.js?v=formula-stop1" defer></script>
   <script src="backup.js" defer></script>
 </head>
@@ -47,6 +47,7 @@
       <section class="panel play-panel" aria-labelledby="view-title">
         <div class="panel-heading"><h2 id="view-title">旋转预览</h2><button id="home-view" class="text-button">回正视角</button></div>
         <div class="view-legend"><span><i class="axis-x"></i>X 左右轴</span><span><i class="axis-y"></i>Y 上下轴</span><span><i class="axis-z"></i>Z 前后轴</span></div>
+        <details class="manual"><summary>手动转动一层</summary><p>每次转动后需要重新计算方案。所有尺寸均可选择任意一层，包括三阶的第 2 层。非正方形截面仅允许 180°，以保持长方体尺寸。</p><div class="manual-controls"><label>轴<select id="manual-axis"><option>X</option><option>Y</option><option>Z</option></select></label><label>层<select id="manual-layer"><option value="0">第 1 层</option><option value="1">第 2 层</option><option value="2">第 3 层</option></select></label><label>方向<select id="manual-turn"><option value="">顺时针 90°</option><option value="'">逆时针 90°</option><option value="2">旋转 180°</option></select></label><button id="manual-apply" class="secondary">转动一层</button></div><p id="manual-hint">方向均为正对所转面的视角。X / Y / Z 视角按钮仅改变观看角度。</p></details>
         <div id="scene" class="scene" aria-label="可拖动旋转视角的三维魔方"><div id="cube" class="cube"></div><div class="shadow"></div></div>
         <p id="preview-hint" class="drag-hint">拖动查看各面 · 滚轮缩放</p>
         <div class="view-controls" role="group" aria-label="绕轴查看魔方"><span>查看视角</span><button data-view="X">X</button><button data-view="Y">Y</button><button data-view="Z">Z</button></div>
@@ -65,7 +66,6 @@
           <p id="solver-method" class="run-help" role="status"></p>
         </div>
         <section id="formula-panel" class="formula-panel" aria-label="公式还原步骤" hidden></section>
-        <details class="manual"><summary>手动转动一层</summary><p>每次转动后需要重新计算方案。所有尺寸均可选择任意一层，包括三阶的第 2 层。非正方形截面仅允许 180°，以保持长方体尺寸。</p><div class="manual-controls"><label>轴<select id="manual-axis"><option>X</option><option>Y</option><option>Z</option></select></label><label>层<select id="manual-layer"><option value="0">第 1 层</option><option value="1">第 2 层</option><option value="2">第 3 层</option></select></label><label>方向<select id="manual-turn"><option value="">顺时针 90°</option><option value="'">逆时针 90°</option><option value="2">旋转 180°</option></select></label><button id="manual-apply" class="secondary">转动一层</button></div><p id="manual-hint">方向均为正对所转面的视角。X / Y / Z 视角按钮仅改变观看角度。</p></details>
       </section>
     </div>
     <section class="panel" aria-label="存档备份"><h2>存档备份</h2><button id="backup-export" type="button">导出存档</button> <label>导入存档 <input id="backup-import" type="file" accept="application/json,.json"></label><p id="backup-status" role="status" aria-live="polite"></p></section>
