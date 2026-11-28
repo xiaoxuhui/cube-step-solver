@@ -1,7 +1,7 @@
 (function(root){
   const node=typeof module!=='undefined'&&module.exports;
   const {CuboidModel}=node?require('./cuboid'):root.Cuboid,core=node?require('./core'):root.CubeCore,Cube=node?require('./vendor/cube'):root.Cube;
-  const cfop=node?require('./vendor/cfop'):root.rubiksCubeSolver,pocket=node?require('./pocket-formula'):root.PocketFormula;
+  const cfop=node?require('./vendor/cfop'):root.rubiksCubeSolver,pocket=node?require('./pocket-formula'):root.PocketFormula,reduction=node?require('./reduction'):root.Reduction;
   const faces=['U','R','F','D','L','B'],normals={U:[0,1,0],R:[1,0,0],F:[0,0,1],D:[0,-1,0],L:[-1,0,0],B:[0,0,-1]},opposite={U:'D',R:'L',F:'B',D:'U',L:'R',B:'F'};
   const token=(f,q)=>f+(Math.abs(q)===2?'2':q<0?"'":'');
   function rotate(v,axis,q){let [x,y,z]=v;for(let i=0;i<(q+4)%4;i++){if(axis==='X')[y,z]=[z,-y];else if(axis==='Y')[x,z]=[-z,x];else [x,y]=[y,-x];}return [x,y,z];}
@@ -30,9 +30,9 @@
   function moveAction(model,move){const m=model.normalize(move);return {token:`${model.dims.every(n=>n===1)?m.axis.toLowerCase():m.axis+'['+(m.layer+1)+']'}${Math.abs(m.turns)===2?'2':m.turns<0?"'":''}`,moves:[m]};}
   function attach(model,stages){return stages.map(stage=>({...stage,actions:stage.actions||stage.tokens.map(t=>action(model,t))}));}
   function finish(model,text,stages,method,extra={}){
-    const kept=[];let state=text,done=model.isSolved(state);
-    for(const stage of attach(model,stages)){if(done)break;const actions=[];for(const step of stage.actions){if(done)break;const moves=[];for(const move of step.moves){state=model.apply(state,move);moves.push(move);if(model.isSolved(state)){done=true;break;}}actions.push({...step,moves});}kept.push({...stage,actions});}
-    if(!model.isSolved(state))throw Error('公式未通过原始填色的正向验证，请检查输入。');
+    const kept=[],state=[...text],began=Date.now();let wrong=state.reduce((sum,c,i)=>sum+(c!=='*'&&c!==model.cells[i].face?1:0),0),count=0;
+    for(const stage of attach(model,stages)){if(!wrong)break;const actions=[];for(const step of stage.actions){if(!wrong)break;const moves=[];for(const move of step.moves){const p=model.sparsePermutation(move),values=Array.from(p.from,i=>state[i]);for(let j=0;j<p.to.length;j++){const i=p.to[j],target=model.cells[i].face;if(state[i]!=='*'&&state[i]!==target)wrong--;state[i]=values[j];if(state[i]!=='*'&&state[i]!==target)wrong++;}moves.push(move);if(++count%256===0&&Date.now()-began>30000)throw Error('公式正向验证超出本次计算预算，未输出未验证的方案。');}actions.push({...step,moves});}kept.push({...stage,actions});}
+    if(wrong)throw Error('公式未通过原始填色的正向验证，请检查输入。');
     return {method,stages:kept,...extra,stopAtFirstSolution:true};
   }
   function centersSolved(model,text){return model.cells.every((g,i)=>g.row===0||g.col===0||g.row===model.shapes[g.face][0]-1||g.col===model.shapes[g.face][1]-1||text[i]==='*'||text[i]===g.face);}
@@ -55,10 +55,15 @@
       if(faces.some((f,i)=>aligned[i*9+4]!==f&&aligned[i*9+4]!=='*'))continue;
       try{const completed=core.completePattern(aligned,Cube).asString(),prefix=frame.moves.length?[{key:'orientation',label:'对齐中心朝向',actions:frame.moves.map(m=>moveAction(model,m))}]:[];return finish(model,text,[...prefix,...cfopPhases(completed)],method);}catch(e){lastError=e;}
     }throw lastError||Error('中心配色无法匹配目标。');}
-    const reduced=reducedPattern(model,text);
-    if(!reduced)throw Error('当前尚未完成中心与合棱。通用高阶降阶公式尚未实现；不会把打乱记录的逆序回退当作公式。可使用普通还原处理已知转动记录。');
-    let completed;try{completed=core.completePattern(reduced,Cube).asString();}catch{throw Error('降阶后的状态含有未支持的奇偶特例，尚不能生成可靠的高阶公式。');}
-    return finish(model,text,cfopPhases(completed),method,{note:'中心与棱组已完成；这里只执行降阶后的三阶 CFOP 阶段。'});
+    const simple=reduction.basic(model,text);if(simple)return finish(model,text,[{key:'basic',label:'降阶 · 基本图案定位',actions:simple.map(m=>({...moveAction(model,m),token:reduction.notation(m,n),formulaName:'按当前色块直接验证的基本转动',formulaId:0}))}],'高阶 · 降阶法');
+    let state=text,prefix=[];if(!reducedPattern(model,state)){const prepared=reduction.plan(model,text,history);state=prepared.text;prefix=prepared.stages;}
+    const variants=n%2?[[]]:[[],['oll'],['pll'],['oll','pll']];let lastError;
+    for(const variant of variants){let current=state;const correction=[];try{
+      for(const kind of variant){const stage=reduction.parityStage(model,kind);for(const a of stage.actions)current=model.applyGroup(current,a.moves);correction.push(stage);}
+      const reduced=reducedPattern(model,current);if(!reduced)continue;const completed=core.completePattern(reduced,Cube).asString();
+      return finish(model,text,[...prefix,...correction,...cfopPhases(completed)],'高阶 · 降阶法',{note:'按当前色块计算中心三循环、合棱、奇偶特例，再进入三阶 CFOP；每个结果均正向验证，不逆放打乱记录。'});
+    }catch(error){lastError=error;if(error.message.includes('预算'))throw error;}}
+    throw lastError||Error('当前高阶填色未能通过降阶与奇偶特例验证。');
   }
   function solveSymbolic(model){
     if(!model.dims.every(n=>n===model.dims[0]))throw Error('公式还原只用于 N×N×N 正方体。');
