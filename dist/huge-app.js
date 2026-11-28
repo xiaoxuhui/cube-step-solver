@@ -78,6 +78,7 @@
     }
     if(current===epoch){playing=false;render();if(cursor===plan.length)note('还原完成：所有非黑色格子已按记录归位。');}
   }
+  async function rewindManual(groups){const restored=HugeCubeModel.restore(model.snapshot());for(let i=0;i<groups.length;i++){restored.apply(groups[i]);if(i%25===24)await new Promise(resolve=>setTimeout(resolve,0));}model=restored;sampleRevision=-1;}
   function mount(){
     if(root)return;root=document.createElement('section');root.id='huge-workspace';root.className='huge-workspace';root.hidden=true;
     root.innerHTML=`<div class="panel huge-summary"><div class="panel-heading"><h2>超大尺寸 · 按需计算</h2><button id="huge-shuffle" class="secondary">生成随机魔方</button></div><p id="huge-dimensions"></p><p id="huge-total"></p><p class="hint">完整尺寸和每条转动都精确记录；整体图按格子抽样，局部方格显示精确颜色。无需创建整个魔方。超大尺寸仅支持已知转动记录的还原。</p><p id="huge-record" class="run-help"></p><p id="huge-status" class="status" role="status" aria-live="polite"></p></div>
@@ -97,7 +98,7 @@
     $('clear').onclick=()=>{discard();model.reset(true);scrambleCount=null;render();note('已清空。超大尺寸复杂自填状态不保证能求解。');};$('mask-empty').onclick=()=>{model.maskEmpty();discard();render();note('所有未填格已设为黑色忽略。');};
     for(const b of root.querySelectorAll('[data-huge-face]'))b.onclick=()=>{face=b.dataset.hugeFace;row=col=0;localGrid();update();save();};
     let pointer=null;$('canvas').onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY};$('canvas').setPointerCapture(e.pointerId);};$('canvas').onpointermove=e=>{if(pointer){view.y+=(e.clientX-pointer.x)*.5;view.x-=(e.clientY-pointer.y)*.5;pointer={x:e.clientX,y:e.clientY};if(!animating)draw();}};$('canvas').onpointerup=$('canvas').onpointercancel=()=>{pointer=null;save();};
-    manualMotion=new ManualMotion({prefix:'huge-',anchor:$('instruction'),huge:true,scene:$('canvas'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);draw();},locked:()=>animating||playing||formulaLocked,before:()=>discard(false,true),turn,refresh:render,persist:save,upcoming:()=>activeGroup||(window.cubeFormulaPanel?.result?window.cubeFormulaPanel.steps[window.cubeFormulaPanel.cursor]?.moves:plan?.[cursor])});
+    manualMotion=new ManualMotion({prefix:'huge-',anchor:$('instruction'),huge:true,scene:$('canvas'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);draw();},hasPlan:()=>plan!==null||!!window.cubeFormulaPanel?.result,speed:()=>prefs.speed,running:on=>{playing=on;epoch++;},rewind:rewindManual,locked:()=>animating||playing||formulaLocked,before:()=>discard(false,true),turn,refresh:render,persist:save,upcoming:()=>activeGroup||(window.cubeFormulaPanel?.result?window.cubeFormulaPanel.steps[window.cubeFormulaPanel.cursor]?.moves:plan?.[cursor])});
     window.addEventListener('resize',()=>{if(model&&!root.hidden&&!animating)draw();});
     for(const id of ['demo','random-black','all-black'])document.getElementById(id).addEventListener('click',e=>{if(!model)return;e.stopImmediatePropagation();e.preventDefault();if(!animating&&!playing)({'demo':generate,'random-black':randomBlack,'all-black':allBlack}[id])();},true);
   }

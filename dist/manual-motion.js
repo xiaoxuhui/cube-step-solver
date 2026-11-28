@@ -15,11 +15,15 @@
   }
   class ManualMotion{
     constructor(a){
-      this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;
+      this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;
       // Retain the original inputs for existing dimension and lock handlers.
       const original=document.getElementById(a.prefix+'manual-apply').closest('details');original.hidden=true;
-      this.panel=document.createElement('section');this.panel.className='motion-panel';this.panel.innerHTML=`<button id="${a.prefix}draw-turn" class="secondary" aria-pressed="false">手动画线转动一层</button><p class="hint motion-help">点击后，在任意可见面上按住画一条竖线或横线，松开转动。起点所在行／列决定层，画线顺序决定方向。按 Esc 或再次点击按钮退出。</p><p id="${a.prefix}draw-status" class="motion-status" role="status"></p><div class="motion-playback run-buttons"><button id="${a.prefix}manual-prev" class="secondary">上一步</button><button id="${a.prefix}manual-next" class="secondary">下一步</button></div><p id="${a.prefix}manual-count" class="hint" role="status"></p><label class="animation-control"><input id="${a.prefix}manual-arrows" type="checkbox" checked>显示转动方向箭头</label>`;this.anchor=a.anchor||original;this.place();
-      this.$=id=>document.getElementById(a.prefix+id);this.$('draw-turn').onclick=()=>this.setActive(!this.active);this.$('manual-prev').onclick=()=>this.move(-1);this.$('manual-next').onclick=()=>this.move(1);this.$('manual-arrows').onchange=()=>this.draw();
+      this.panel=document.createElement('section');this.panel.className='motion-panel';this.panel.innerHTML=`<button id="${a.prefix}draw-turn" class="secondary" aria-pressed="false">手动画线转动一层</button><p class="hint motion-help">点击后，在任意可见面上按住画一条竖线或横线，松开转动。起点所在行／列决定层，画线顺序决定方向。按 Esc 或再次点击按钮退出。</p><p id="${a.prefix}draw-status" class="motion-status" role="status"></p><p id="${a.prefix}manual-count" class="hint" role="status"></p><label class="animation-control"><input id="${a.prefix}manual-arrows" type="checkbox" checked>显示转动方向箭头</label>`;this.anchor=a.anchor||original;this.place();
+      this.$=id=>document.getElementById(a.prefix+id);this.$('draw-turn').onclick=()=>this.setActive(!this.active);this.$('manual-arrows').onchange=()=>this.draw();
+      this.previous=this.$('prev');this.next=this.$('next');const previousHandler=this.previous.onclick,nextHandler=this.next.onclick;
+      this.previous.onclick=e=>this.hasPlayback()?this.move(-1):previousHandler?.(e);this.next.onclick=e=>this.hasPlayback()?this.move(1):nextHandler?.(e);
+      this.runButton=this.$('run');this.resetButton=this.$(a.huge?'reset':'reset-run');const runHandler=this.runButton.onclick,resetHandler=this.resetButton.onclick;
+      this.runButton.onclick=e=>this.hasPlayback()?this.run():runHandler?.(e);this.resetButton.onclick=e=>this.hasPlayback()?this.reset():resetHandler?.(e);
       const wrap=document.createElement('div');wrap.className='motion-scene';a.scene.before(wrap);wrap.append(a.scene);this.canvas=document.createElement('canvas');this.canvas.className='motion-arrow';this.canvas.setAttribute('aria-label','画线及转动方向提示');wrap.append(this.canvas);
       const cameras=document.createElement('div');cameras.className='motion-cameras view-controls';cameras.innerHTML='<span>观看方向</span>'+Object.keys(presets).map(name=>`<button type="button" data-camera="${name}">${name}</button>`).join('')+'<button type="button" data-camera="斜视">斜视</button><span class="motion-facing"></span>';wrap.after(cameras);this.facing=cameras.querySelector('.motion-facing');for(const b of cameras.querySelectorAll('button'))b.onclick=()=>{if(this.stroke)this.cancelStroke();const v=presets[b.dataset.camera]||[-25,-35];a.setView({x:v[0],y:v[1],z:0});a.persist();};
       for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])a.scene.addEventListener(type,e=>this.pointer(type,e),true);
@@ -37,13 +41,36 @@
         else{const s=this.stroke;s.endX=x;s.endY=y;s.move=Math.hypot(x-s.x,y-s.y)>=12?gesture(s.start,x,y,a.model().dims,a.view(),this.layout()):null;if(s.move){if(!a.model().square(s.move.axis))s.move.turns=2;this.message(`${s.move.axis} 轴 · 第 ${s.move.layer+1} 层 · ${s.move.turns===2?'180°':s.move.turns>0?'顺时针 90°':'逆时针 90°'}（正对轴正面）`);}if(type==='pointerup'){const move=s.move;this.cancelStroke();if(move)this.move(0,[move]);else this.message('画线太短，未执行转动。');}}
       }this.draw();
     }
-    clear(){this.records=[];this.cursor=0;this.cancelStroke();this.update();}
+    clear(){this.playing=false;this.runEpoch++;this.resetPending=false;this.records=[];this.cursor=0;this.cancelStroke();this.update();}
     serialize(){return {records:this.records,cursor:this.cursor};}
     restore(data){this.clear();try{if(!data||!Array.isArray(data.records)||data.records.length>10000||!Number.isInteger(data.cursor)||data.cursor<0||data.cursor>data.records.length)return;const model=this.a.model();this.records=data.records.map(g=>{if(!Array.isArray(g)||g.length!==1)throw Error();return g.map(m=>model.normalize(m));});this.cursor=data.cursor;}catch{this.records=[];this.cursor=0;}this.update();}
-    async move(direction,newGroup){if(this.working||this.a.locked())return;try{if(direction<0&&!this.cursor||direction>0&&this.cursor===this.records.length)return;if(!direction&&this.cursor>=10000)throw Error('已记录 10000 次手动动作，请先备份再开始新记录。');
-      const group=direction<0?this.records[this.cursor-1].map(m=>({...m,turns:m.turns===2?2:-m.turns})):direction>0?clone(this.records[this.cursor]):newGroup;this.a.validate?.();this.a.before();this.working=true;this.pending=group;this.update();await this.a.turn(group);if(direction)this.cursor+=direction;else{this.records.splice(this.cursor);this.records.push(clone(group));this.cursor++;}this.message('转动已保存，可用上一步／下一步回放。');
-    }catch(e){this.message(e.message);}finally{this.working=false;this.pending=null;if(this.a.refresh()===false)this.message('移动已执行，但浏览器存储空间不足，未能保存。');this.update();}}
-    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-prev').disabled=locked||!this.cursor;this.$('manual-next').disabled=locked||this.cursor===this.records.length;this.$('manual-count').textContent=`手动移动记录：${this.cursor} / ${this.records.length} 步 · 自动保存`;this.draw();}
+    async move(direction,newGroup,fromRun=false){if(this.working||this.a.locked()&&!fromRun)return false;try{if(direction<0&&!this.cursor||direction>0&&this.cursor===this.records.length)return false;if(!direction&&this.cursor>=10000)throw Error('已记录 10000 次手动动作，请先备份再开始新记录。');
+      const group=direction<0?this.records[this.cursor-1].map(m=>({...m,turns:m.turns===2?2:-m.turns})):direction>0?clone(this.records[this.cursor]):newGroup;this.a.validate?.();if(!direction)this.a.before();this.working=true;this.pending=group;this.update();await this.a.turn(group);if(direction)this.cursor+=direction;else{this.records.splice(this.cursor);this.records.push(clone(group));this.cursor++;}this.message('移动已自动保存，可用原来的播放按钮回放。');return true;
+    }catch(e){this.message(e.message);return false;}finally{this.working=false;this.pending=null;if(this.a.refresh()===false)this.message('移动已执行，但浏览器存储空间不足，未能保存。');this.update();if(this.resetPending)await this.reset();}}
+    async run(){
+      if(this.playing){this.playing=false;this.a.running(false);this.a.refresh();this.message('已暂停，当前转动完成后停止。');return;}
+      if(this.working||this.a.locked()||this.cursor===this.records.length)return;
+      this.playing=true;const epoch=++this.runEpoch;this.a.running(true);this.a.refresh();
+      while(this.playing&&epoch===this.runEpoch&&this.cursor<this.records.length){const started=performance.now();if(!await this.move(1,null,true))break;while(this.playing&&epoch===this.runEpoch&&this.cursor<this.records.length&&performance.now()-started<1000/this.speed())await new Promise(resolve=>setTimeout(resolve,16));}
+      if(epoch===this.runEpoch){this.playing=false;this.a.running(false);this.a.refresh();this.message(this.cursor===this.records.length?'手动移动已播放完成并自动保存。':'已暂停，回放位置已自动保存。');}
+    }
+    async reset(){
+      if(this.resetting)return;this.playing=false;this.runEpoch++;this.a.running(false);
+      if(this.working){this.resetPending=true;this.update();return;}
+      if(this.a.locked())return;this.resetPending=false;this.resetting=this.working=true;this.a.running(true);this.a.refresh();
+      try{const groups=this.records.slice(0,this.cursor).reverse().map(g=>g.map(m=>({...m,turns:m.turns===2?2:-m.turns})));await this.a.rewind(groups);this.cursor=0;this.message('已重置到这段手动记录开始前，可点击运行重新播放。');}catch(e){this.message(e.message);}finally{this.resetting=this.working=false;this.a.running(false);if(this.a.refresh()===false)this.message('已重置，但浏览器存储空间不足，未能保存。');}
+    }
+    speed(){const value=Number(this.$(this.a.huge?'speed':'run-speed')?.value);return Number.isFinite(value)&&value>=.5&&value<=120?value:4;}
+    hasPlayback(){return this.records.length>0&&!this.a.hasPlan();}
+    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-count').textContent='移动与回放位置自动保存';
+      if(this.hasPlayback()){
+        this.previous.disabled=locked||!this.cursor;this.next.disabled=locked||this.cursor===this.records.length;this.previous.textContent='上一步';this.next.textContent='下一步';
+        this.runButton.textContent=this.playing?'暂停':'运行';this.runButton.disabled=this.resetting||!this.playing&&(locked||this.cursor===this.records.length);this.resetButton.disabled=this.resetting||!this.cursor&&!this.working;
+        const progress=this.records.length?this.cursor/this.records.length:0;
+        if(this.a.huge){this.$('count').textContent=`${this.cursor} / ${this.records.length} 步`;this.$('instruction').textContent='手动移动记录 · 使用下方播放与重置按钮';this.$('progress').style.width=progress*100+'%';this.$('speed-unit').textContent='步/秒';}
+        else{this.$('step-label').textContent='手动移动';this.$('step-count').textContent=`${this.cursor} / ${this.records.length}`;this.$('instruction-title').textContent='手动移动记录';this.$('instruction-detail').textContent='共用下方播放、重置和速度控制；每次操作自动保存。';this.$('move-token').textContent='—';this.$('progress-fill').style.width=progress*100+'%';this.$('progress-fill').parentElement.setAttribute('aria-valuenow',String(Math.round(progress*100)));this.$('net-next').disabled=this.next.disabled;this.$('net-next').textContent='下一步';this.$('net-run').disabled=this.runButton.disabled;this.$('net-run').textContent=this.runButton.textContent;this.$('net-reset').disabled=this.resetButton.disabled;this.$('speed-value').textContent=this.speed()+' 步/秒';this.$('speed-number-unit').textContent='步/秒';}
+      }this.draw();}
+
     draw(){const a=this.a;if(!a.model())return;const {w,h}=this.layout();if(!w||!h)return;const c=this.canvas,dpr=Math.min(2,devicePixelRatio||1);c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px';const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);const v=a.view(),normals={前:[0,0,1],后:[0,0,-1],右:[1,0,0],左:[-1,0,0],上:[0,-1,0],下:[0,1,0]},labels=Object.entries(normals).map(([name,p])=>({name,p:transform(p,v)}));this.facing.textContent='当前可见：'+labels.filter(o=>o.p[2]>.1).sort((p,q)=>q.p[2]-p.p[2]).map(o=>o.name).join('、');
       if(this.stroke){ctx.beginPath();ctx.moveTo(this.stroke.x,this.stroke.y);ctx.lineTo(this.stroke.endX,this.stroke.endY);ctx.strokeStyle='#fff09a';ctx.lineWidth=4;ctx.lineCap='round';ctx.stroke();}
       if(!this.$('manual-arrows').checked)return;const group=this.stroke?.move?[this.stroke.move]:this.pending||a.upcoming?.()||this.records[this.cursor];if(!group?.length)return;const move=group[0],axis=axes.indexOf(move.axis),dims=a.model().dims,max=Math.max(...dims),s=(a.huge?Math.min(w*.29,115):90*(v.scale||1))/max,p=a.huge?700:900,cy=h*(a.huge?.5:max>12?.48:.49),coordinate=(2*move.layer-dims[axis]+1)*(axis===1?-1:1)*s,radius=Math.max(dims[(axis+1)%3],dims[(axis+2)%3])*s*1.17;
