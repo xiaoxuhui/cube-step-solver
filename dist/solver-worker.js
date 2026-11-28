@@ -1,6 +1,6 @@
 importScripts('vendor/cube.js', 'vendor/solve.js', 'core.js?v=allblack1');
 importScripts('cuboid.js?v=centers1');
-importScripts('huge-model.js?v=formula1','vendor/cfop.js','formula-solver.js?v=formula-stop1');
+importScripts('huge-model.js?v=formula1','vendor/cfop.js','pocket-formula.js?v=trueformulas1','formula-solver.js?v=trueformulas1');
 let initialized=false;
 self.onmessage=event=>{
   const {text,id,dimensions=[3,3,3],history}=event.data;

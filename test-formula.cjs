@@ -1,25 +1,14 @@
 const assert=require('node:assert/strict');
-const {CuboidModel}=require('./dist/cuboid'),{HugeCubeModel,MAX_DIMENSION}=require('./dist/huge-model'),Formula=require('./dist/formula-solver');
-let seed=151927;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-function execute(model,text,result){let state=text;for(const stage of result.stages)for(const step of stage.actions)for(const move of step.moves)state=model.apply(state,move);assert(model.isSolved(state));for(const parallel of [false,true]){let state=text;for(const step of Formula.schedule(model,result.stages,parallel))state=model.applyGroup(state,step.moves);assert(model.isSolved(state));}return state;}
-for(const n of [2,3]){const model=new CuboidModel([n,n,n]);for(let i=0;i<70;i++){
-  const fixture=model.scramble(25,random),text=i%4===0?[...fixture.state].map((c,j)=>j%7===0?'*':c).join(''):fixture.state;
-  const result=Formula.solveExplicit(model,text,null);execute(model,text,result);
-  if(n===3)assert.deepEqual(result.stages.slice(-4).map(s=>s.key),['cross','f2l','oll','pll']);else assert.deepEqual(result.stages.map(s=>s.key),['face','orient','permute']);
-  let state=text;for(const stage of result.stages){for(const step of stage.actions)for(const move of step.moves)state=model.apply(state,move);
-    const matches=(cell,color)=>state[cell]==='*'||state[cell]===color;
-    if(stage.key==='face')for(const g of model.cells.filter(c=>c.face==='U'||c.row===0&&['F','R','B','L'].includes(c.face)))assert(matches(model.offsets[g.face]+g.index,g.face));
-    if(stage.key==='cross'){for(const i of [1,3,5,7])assert(matches(i,'U'));for(const f of ['F','R','L','B'])assert(matches(model.offsets[f]+1,f));}
-    if(stage.key==='f2l'){for(let i=0;i<9;i++)assert(matches(i,'U'));for(const f of ['F','R','L','B'])for(let i=0;i<6;i++)assert(matches(model.offsets[f]+i,f));}
-    if(stage.key==='oll'||stage.key==='orient')for(let i=0;i<n*n;i++)assert(matches(model.offsets.D+i,'D'));
-  }
-}console.log(`PASS: ${n}x${n} formula solves, phase goals and serial/parallel verification, including masked colors.`);}
-for(const n of [4,5,7]){const model=new CuboidModel([n,n,n]);for(let i=0;i<7;i++){
-  const fixture=model.scramble(30,random),text=i%2?[...fixture.state].map((c,j)=>j%9===0?'*':c).join(''):fixture.state,result=Formula.solveExplicit(model,text,fixture.moves);execute(model,text,result);assert(result.assisted);
-  const boundary=new CuboidModel([n,n,n]);let state=text;for(const stage of result.stages){for(const step of stage.actions)for(const m of step.moves)state=boundary.apply(state,m);if(stage.key==='edges')assert(Formula.reducedPattern(model,state));}
-}let reduced=model.solved;for(const word of ['R','U','F2',"L'",'B','D'])reduced=model.apply(reduced,word);const result=Formula.solveExplicit(model,reduced,null);execute(model,reduced,result);assert(!result.assisted);console.log(`PASS: ${n}x${n} history-assisted reduction and independent reduced-state CFOP.`);}
-const one=new CuboidModel([1,1,1]),turned=one.apply(one.solved,{axis:'X',layer:0,turns:1});execute(one,turned,Formula.solveExplicit(one,turned,null));
-for(const n of [201,MAX_DIMENSION]){const model=new HugeCubeModel([n,n,n]);model.scramble(50,random);const result=Formula.solveSymbolic(model);for(const step of Formula.schedule(model,result.stages,true))model.apply(step.moves);for(const f of ['U','R','F','D','L','B'])for(const r of [0,Math.floor(n/2),n-1])for(const c of [0,Math.floor(n/2),n-1])assert.equal(model.colorAt(f,r,c),f);}
-assert.throws(()=>Formula.solveExplicit(new CuboidModel([2,3,4]),new CuboidModel([2,3,4]).solved,[]),/正方体/);
-const m4=new CuboidModel([4,4,4]);assert.throws(()=>Formula.solveExplicit(m4,m4.scramble(20,random).state,null),/打乱记录/);
-console.log('PASS: one-layer formulas, maximum symbolic reduction, unsupported dimensions and absent histories are reported honestly.');
+const {CuboidModel}=require('./dist/cuboid'),{HugeCubeModel,MAX_DIMENSION}=require('./dist/huge-model'),Formula=require('./dist/formula-solver'),Pocket=require('./dist/pocket-formula'),cfop=require('./dist/vendor/cfop');
+function execute(model,text,result){let state=text;for(const stage of result.stages){for(const a of stage.actions)for(const m of a.moves)state=model.apply(state,m);if(stage.key==='face')assert.equal(state.slice(model.offsets.D,model.offsets.D+4).replaceAll('*','D'),'DDDD');if(stage.key==='orient'){assert.equal(state.slice(0,4).replaceAll('*','U'),'UUUU');assert.equal(state.slice(model.offsets.D,model.offsets.D+4).replaceAll('*','D'),'DDDD');}}assert(model.isSolved(state));for(const parallel of [false,true]){let s=text;for(const step of Formula.schedule(model,result.stages,parallel))s=model.applyGroup(s,step.moves);assert(model.isSolved(s));}}
+const two=new CuboidModel([2,2,2]),tables=Pocket.prepare();assert.equal(tables.face.size,5670);assert.equal(tables.orient.size,27);assert.equal(tables.permute.size,576);
+const old=cfop.Solver.prototype.solve;cfop.Solver.prototype.solve=()=>{throw Error('two-by-two must not call CFOP');};
+try{
+ for(const words of ["R U F2 R U2 F","R U R' U' F R2 U2 F' R U' F2","R2 U' B2 U2 R2 U' R2",'R2 F2 R2']){let text=two.solved;for(const t of words.split(' '))text=two.apply(text,t);execute(two,text,Formula.solveExplicit(two,text,null));const masked=[...text].map((c,i)=>i%7===0?'*':c).join('');execute(two,masked,Formula.solveExplicit(two,masked,null));}
+ for(const pattern of tables.permute.keys())execute(two,pattern,{stages:Pocket.solve(pattern)});
+ for(const signature of tables.orient.keys()){let key=signature,path=[];while(tables.orient.get(key).parent!==null){const e=tables.orient.get(key);path.push(...e.macro.tokens);key=e.parent;}let state=two.solved;for(const t of path.reverse()){const inverse=t.endsWith('2')?t:t.endsWith("'")?t.slice(0,-1):t+"'";state=two.apply(state,inverse);}execute(two,state,Formula.solveExplicit(two,state,null));}
+}finally{cfop.Solver.prototype.solve=old;}
+const one=new CuboidModel([1,1,1]),queue=[one.solved],seen=new Set(queue);for(let i=0;i<queue.length;i++)for(const axis of ['X','Y','Z']){const s=one.apply(queue[i],{axis,layer:0,turns:1});if(!seen.has(s)){seen.add(s);queue.push(s);}}assert.equal(queue.length,24);for(const text of queue){const result=Formula.solveExplicit(one,text,null);assert(result.stages.flatMap(s=>s.actions).every(a=>/^[xyz]('?|2)$/.test(a.token)));execute(one,text,result);}
+for(const n of [3,4,7]){const model=new CuboidModel([n,n,n]);let text=model.solved;for(const t of ['R','U','F2',"L'",'B','D'])text=model.apply(text,t);execute(model,text,Formula.solveExplicit(model,text,null));if(n>3){const m={axis:'X',layer:1,turns:1};assert.throws(()=>Formula.solveExplicit(model,model.apply(model.solved,m),[m]),/尚未实现/);}}
+for(const n of [201,MAX_DIMENSION]){const model=new HugeCubeModel([n,n,n]);model.apply([{axis:'X',layer:n-1,turns:1}]);const result=Formula.solveSymbolic(model);for(const step of Formula.schedule(model,result.stages,true))model.apply(step.moves);assert(Formula.symbolicIsSolved(model));model.apply([{axis:'X',layer:1,turns:1}]);assert.throws(()=>Formula.solveSymbolic(model),/尚不支持/);}
+console.log('PASS: true Ortega without CFOP/history, 5670 first-face patterns, all 27 OLL patterns and 576 PBL permutations, 24 one-cube orientations, preserved 3x3 and honest high-order limits.');

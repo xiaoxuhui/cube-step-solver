@@ -9,10 +9,12 @@
       this.$('speed').onchange=()=>{const value=Number(this.$('speed').value);if(!Number.isFinite(value)||value<.5||value>120){this.$('speed').value=4;this.message('公式速度必须在 0.5–120 之间。',true);}};
     }
     $(id){return document.getElementById('formula-'+id);}
+    notation(actions){const lines=[];let last=null;for(const action of actions){const id=action.formulaId??null;if(!lines.length||id!==last){lines.push((action.formulaName?action.formulaName+'：':'')+action.token);}else lines[lines.length-1]+=' '+action.token;last=id;}return lines.join('\n');}
+
     message(text,error=false){this.$('status').textContent=text;this.$('status').className='status'+(error?' error':'');}
     bind(adapter){this.clear();this.adapter=adapter;this.place(adapter.ui);const dims=adapter.dimensions(),cube=dims.every(n=>n===dims[0]),n=dims[0];this.cubic=cube;
-      this.$('method').textContent=cube?(n===1?'一阶 · 朝向公式':n===2?'二阶 · 面先法':n===3?'三阶 · CFOP':'高阶 · 降阶法'):'正方体专用';
-      this.$('scope').textContent=!cube?'公式法用于 N×N×N；长方体可使用原来的还原计算。':n<=3?'一阶调整整体朝向；二阶先还原第一面并对齐侧色，再还原末层；三阶按 Cross → F2L → OLL → PLL 分阶段。':'降阶先完成中心和合棱，再按三阶 CFOP 还原。未降阶的高阶状态需要已知打乱记录辅助；已完成中心与合棱的自填状态可直接计算。';
+      this.$('method').textContent=cube?(n===1?'一阶 · 朝向公式':n===2?'二阶 · 面先法（Ortega）':n===3?'三阶 · CFOP':'高阶 · 降阶后三阶阶段'):'正方体专用';
+      this.$('scope').textContent=!cube?'公式法用于 N×N×N；长方体可使用原来的还原计算。':n===1?'一阶只调整整体朝向，使用 x、y、z 记号。':n===2?'Ortega：先完成 D 面（不要求侧色对齐），再用 OLL 定向 U 面，最后 PBL 同时置换两层。每条公式按当前状态匹配。':n===3?'三阶按 Cross → F2L → OLL → PLL 分阶段。':'通用高阶中心与合棱公式尚未实现；这里只支持已完成中心、合棱且无奇偶特例的三阶阶段。不会把逆转打乱记录标成降阶公式。';
       this.$('speed').value=adapter.speed?.()||4;this.$('animation').checked=adapter.animation?.()??true;this.render();
     }
     place(ui){if(!ui)return;ui.actions.append(...this.formulaButtons);ui.actions.after(this.launcher);ui.body.after(this.root);this.root.hidden=true;ui.body.hidden=false;}
@@ -28,7 +30,7 @@
       for(const id of ['solve','parallel'])this.$(id).disabled=locked||!this.adapter||!this.cubic;
       this.$('prev').disabled=locked||!this.result||this.cursor===0;this.$('next').disabled=locked||!this.result||complete;this.$('next').textContent=complete?'公式还原完成':this.parallel?'执行下一组':'执行下一步';this.$('prev').textContent=this.parallel?'上一组':'上一步';
       this.$('run').disabled=!this.result||complete||this.busy||this.animating&&!this.playing;this.$('run').textContent=this.playing?'暂停公式':'运行公式';this.$('reset').disabled=!this.start||this.busy;
-      this.$('phase').textContent=step?.label||(complete?'公式还原完成':'等待计算');this.$('count').textContent=`${this.cursor} / ${this.steps.length} ${unit}`;this.$('instruction').textContent=this.animating?'正在转动…':step?step.tokens.join(' '):complete?'非黑色格子已归位。可返回上一步或重置复习。':'';this.$('speed-unit').textContent=unit+'/秒';
+      this.$('phase').textContent=step?.label||(complete?'公式还原完成':'等待计算');this.$('count').textContent=`${this.cursor} / ${this.steps.length} ${unit}`;this.$('instruction').textContent=this.animating?'正在转动…':step?(step.formulaName?step.formulaName+'：'+step.formulaTokens.join(' ')+'；本步：'+step.tokens.join(' '):step.tokens.join(' ')):complete?'非黑色格子已归位。可返回上一步或重置复习。':'';this.$('speed-unit').textContent=unit+'/秒';
       const percent=this.result?(this.steps.length?this.cursor/this.steps.length*100:100):0;this.$('progress').style.width=percent+'%';this.root.querySelector('[role="progressbar"]').setAttribute('aria-valuenow',String(Math.round(percent)));
       for(const detail of this.$('stages').children)detail.classList.toggle('is-current',Number(detail.dataset.stage)===step?.stageIndex);
       this.adapter?.lock(locked);
@@ -36,11 +38,11 @@
     async solve(parallel){
       if(!this.adapter||this.busy||this.playing||this.animating)return;
       try{const adapter=this.adapter;adapter.validate();this.clear();adapter.enter();this.start=adapter.snapshot();this.parallel=parallel;this.busy=true;this.root.hidden=false;adapter.active(true);this.render();this.message('正在计算独立的公式还原阶段…');
-        const id=++this.job;this.worker=new Worker('solver-worker.js?v=formula-stop1');const input=adapter.input();
+        const id=++this.job;this.worker=new Worker('solver-worker.js?v=trueformulas1');const input=adapter.input();
         this.worker.onmessage=({data})=>{if(data.id!==this.job)return;if(data.kind==='progress'){this.message(data.message);return;}this.busy=false;this.worker?.terminate();this.worker=null;
           if(data.kind==='error'){this.start=null;this.render();this.message(data.message,true);return;}
           this.result=data.formula;this.steps=FormulaSolver.schedule(adapter.model(),this.result.stages,parallel);this.cursor=0;this.$('playback').hidden=false;
-          this.$('stages').replaceChildren();this.result.stages.forEach((stage,index)=>{const detail=document.createElement('details');detail.dataset.stage=index;const title=document.createElement('summary');title.textContent=stage.label+` · ${stage.actions.length} 条公式转动`;const code=document.createElement('p');code.className='formula-notation';code.textContent=stage.actions.map(s=>s.token).join(' ')||'此阶段已完成，无需转动。';detail.append(title,code);this.$('stages').append(detail);});
+          this.$('stages').replaceChildren();this.result.stages.forEach((stage,index)=>{const detail=document.createElement('details');detail.dataset.stage=index;const title=document.createElement('summary');title.textContent=stage.label+` · ${stage.actions.length} 条公式转动`;const code=document.createElement('p');code.className='formula-notation';code.textContent=this.notation(stage.actions)||'此阶段已完成，无需转动。';detail.append(title,code);this.$('stages').append(detail);});
           this.message(`${data.formula.method}：${this.steps.length} ${parallel?'组并行公式':'步公式'}。${data.formula.note||'每个方案均已验证。'}`);this.render();adapter.refresh();};
         this.worker.onerror=()=>{this.busy=false;this.start=null;this.worker?.terminate();this.worker=null;this.render();this.message('公式求解器加载失败，请刷新后重试。',true);};this.worker.postMessage({id,action:'formula',...input});
       }catch(error){this.busy=false;this.start=null;this.render();this.message(error.message,true);}
