@@ -15,7 +15,7 @@
   }
   class ManualMotion{
     constructor(a){
-      this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;
+      this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;this.viewSaveTimer=null;
       // Retain the original inputs for existing dimension and lock handlers.
       const original=document.getElementById(a.prefix+'manual-apply').closest('details');original.hidden=true;
       this.panel=document.createElement('section');this.panel.className='motion-panel';this.panel.innerHTML=`<button id="${a.prefix}draw-turn" class="secondary" aria-pressed="false">手动画线转动一层</button><p class="hint motion-help">点击后，在任意可见面上按住画一条竖线或横线，松开转动。起点所在行／列决定层，画线顺序决定方向。按 Esc 或再次点击按钮退出。</p><p id="${a.prefix}draw-status" class="motion-status" role="status"></p><p id="${a.prefix}manual-count" class="hint" role="status"></p><label class="animation-control"><input id="${a.prefix}manual-arrows" type="checkbox" checked>显示转动方向箭头</label>`;this.anchor=a.anchor||original;this.place();
@@ -26,10 +26,21 @@
       this.runButton.onclick=e=>this.hasPlayback()?this.run():runHandler?.(e);this.resetButton.onclick=e=>this.hasPlayback()?this.reset():resetHandler?.(e);
       const wrap=document.createElement('div');wrap.className='motion-scene';a.scene.before(wrap);wrap.append(a.scene);this.canvas=document.createElement('canvas');this.canvas.className='motion-arrow';this.canvas.setAttribute('aria-label','画线及转动方向提示');wrap.append(this.canvas);
       const cameras=document.createElement('div');cameras.className='motion-cameras view-controls';cameras.innerHTML='<span>观看方向</span>'+Object.keys(presets).map(name=>`<button type="button" data-camera="${name}">${name}</button>`).join('')+'<button type="button" data-camera="斜视">斜视</button><span class="motion-facing"></span>';wrap.after(cameras);this.facing=cameras.querySelector('.motion-facing');for(const b of cameras.querySelectorAll('button'))b.onclick=()=>{if(this.stroke)this.cancelStroke();const v=presets[b.dataset.camera]||[-25,-35];a.setView({x:v[0],y:v[1],z:0});a.persist();};
+      const keyHelp=document.createElement('span');keyHelp.className='motion-key-help';keyHelp.textContent='键盘方向键：上下左右转动视角，按住连续转动；输入时不触发。';cameras.append(keyHelp);a.scene.tabIndex=0;a.scene.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight');a.scene.setAttribute('aria-label',(a.scene.getAttribute('aria-label')||'魔方预览')+'，支持键盘方向键转动视角');
       for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])a.scene.addEventListener(type,e=>this.pointer(type,e),true);
       const resetHint=document.createElement('p');resetHint.className='hint';resetHint.textContent='改填色、改尺寸或计算新还原方案后，手动回放记录重新开始。';this.panel.append(resetHint);
-      window.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.active){e.preventDefault();this.setActive(false);}});window.addEventListener('blur',()=>{this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.cancelStroke();this.draw();}).observe(a.scene);this.update();
+      window.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.active){e.preventDefault();this.setActive(false);return;}this.keyboard(e);});window.addEventListener('keyup',e=>{if(/^Arrow(Up|Down|Left|Right)$/.test(e.key))this.flushView();});window.addEventListener('pagehide',()=>this.flushView());window.addEventListener('blur',()=>{this.flushView();this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.cancelStroke();this.draw();}).observe(a.scene);this.update();
     }
+    keyboard(e){
+      const delta={ArrowUp:[10,0],ArrowDown:[-10,0],ArrowLeft:[0,-10],ArrowRight:[0,10]}[e.key];
+      if(!delta||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||!this.a.model())return;
+      const target=e.target;if(target?.isContentEditable||target?.closest?.('input,textarea,select,[role="textbox"],[role="combobox"],[role="spinbutton"],[role="slider"]'))return;
+      const rect=this.a.scene.getBoundingClientRect();if(!rect.width||!rect.height)return;
+      e.preventDefault();if(this.stroke){this.cancelStroke();this.message('本次画线已取消，已调整观看视角。');}
+      const view=this.a.view();this.a.setView({x:(view.x+delta[0])%360,y:(view.y+delta[1])%360});
+      clearTimeout(this.viewSaveTimer);this.viewSaveTimer=setTimeout(()=>this.flushView(),120);
+    }
+    flushView(){if(this.viewSaveTimer!==null){clearTimeout(this.viewSaveTimer);this.viewSaveTimer=null;this.a.persist();}}
     place(anchor=this.anchor){anchor?.after(this.panel);}
     message(t){this.$('draw-status').textContent=t;}
     setActive(on){this.cancelStroke();this.active=on;this.a.scene.classList.toggle('draw-mode',on);this.$('draw-turn').setAttribute('aria-pressed',String(on));this.$('draw-turn').textContent=on?'退出画线转动（Esc）':'手动画线转动一层';this.message(on?'画线模式：在魔方面上按住画线，松开后转动；Esc 取消。':'已退出画线模式，可以拖动观看魔方。');this.draw();}
