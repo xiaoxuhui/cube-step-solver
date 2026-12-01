@@ -8,7 +8,7 @@
   const largeView=new LargeCubeView();
   const netMotion=new NetMotion.NetTurnView();
   const isLarge=()=>Math.max(...model.dims)>12;
-  let view={x:-25,y:-35,z:0,scale:1};
+  let view={x:-25,y:-35,z:0,roll:0,scale:1};
   const $=id=>document.getElementById(id),cubeEl=$('cube'),net=$('net');
   let activeTurn=null;
   let activeStep=null;
@@ -25,7 +25,7 @@
     const v=JSON.parse(localStorage.getItem('cube-step-v1'));
     if(v){const candidate=new CuboidModel(v.dimensions||[3,3,3]);
       if(v.centers?.length===6&&new Set(v.centers).size===6&&v.centers.every(c=>colors[c]&&c!=='k')&&v.stickers?.length===candidate.cells.length&&v.stickers.every(c=>c===null||colors[c])){
-        model=candidate;centers=v.centers;stickers=v.stickers;history=null;savedManual=v.manualJournal;if(v.view&&[v.view.x,v.view.y,v.view.z,v.view.scale].every(Number.isFinite)&&v.view.scale>=.65&&v.view.scale<=1.3)view={...v.view};
+        model=candidate;centers=v.centers;stickers=v.stickers;history=null;savedManual=v.manualJournal;if(v.view&&[v.view.x,v.view.y,v.view.z,v.view.scale].every(Number.isFinite)&&v.view.scale>=.65&&v.view.scale<=1.3)view={...v.view,roll:Number.isFinite(v.view.roll)?v.view.roll:0};
         if(Array.isArray(v.history)&&model.knownSolution(encoded(),v.history)!==null)history=v.history;
         if(Number.isInteger(v.scrambleCount)&&v.scrambleCount>=0&&v.scrambleCount<=10000)scrambleCount=v.scrambleCount;
         if(Number.isInteger(v.blackPercent)&&v.blackPercent>=0&&v.blackPercent<=100)$('black-percent').value=v.blackPercent;
@@ -91,7 +91,7 @@
       cubeEl.append(el);
     });applyView();
   }
-  function applyView(){manualMotion?.draw();if(isLarge()){largeView.renderScene({scene:$('scene'),cube:cubeEl,model,stickers,colors,view,rotation:activeTurn});return;}cubeEl.style.transform=`rotateX(${view.x}deg) rotateY(${view.y}deg) rotateZ(${view.z}deg) scale(${view.scale})`;}
+  function applyView(){manualMotion?.draw();if(isLarge()){largeView.renderScene({scene:$('scene'),cube:cubeEl,model,stickers,colors,view,rotation:activeTurn});return;}cubeEl.style.transform=`rotateZ(${view.roll||0}deg) rotateX(${view.x}deg) rotateY(${view.y}deg) rotateZ(${view.z}deg) scale(${view.scale})`;}
   function moveInfo(move){return typeof move==='string'?{...describe(move),token:move}:model.describe(move);}
   function makeSteps(list){return $('parallel-enabled').checked?model.parallelGroups(list):list.map(move=>[move]);}
   function stepInfo(group){
@@ -301,9 +301,9 @@
     const move={axis,layer,turns:turn==='2'?2:turn==="'"?-1:1};
     invalidate();await animateMove(move);renderAll();status(`已执行 ${moveInfo(move).title}。可以重新计算还原方案。`);
   };
-  $('home-view').onclick=()=>{view={x:-25,y:-35,z:0,scale:1};applyView();save();};document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view[b.dataset.view.toLowerCase()]+=90;applyView();save();});
+  $('home-view').onclick=()=>{view={x:-25,y:-35,z:0,roll:0,scale:1};applyView();save();};document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view[b.dataset.view.toLowerCase()]+=90;applyView();save();});
   let pointer=null;$('scene').onpointerdown=e=>{pointer={id:e.pointerId,x:e.clientX,y:e.clientY};$('scene').setPointerCapture(e.pointerId);};
-  $('scene').onpointermove=e=>{if(!pointer||pointer.id!==e.pointerId)return;view.y+=(e.clientX-pointer.x)*.5;view.x-=(e.clientY-pointer.y)*.5;pointer={id:e.pointerId,x:e.clientX,y:e.clientY};applyView();};
+  $('scene').onpointermove=e=>{if(!pointer||pointer.id!==e.pointerId)return;view=ManualMotion.rotateView(ManualMotion.rotateView(view,'Y',(e.clientX-pointer.x)*.5),'X',-(e.clientY-pointer.y)*.5);pointer={id:e.pointerId,x:e.clientX,y:e.clientY};applyView();};
   $('scene').onpointerup=$('scene').onpointercancel=()=>{pointer=null;save();};
   $('scene').addEventListener('wheel',e=>{e.preventDefault();view.scale=Math.max(.65,Math.min(1.3,view.scale-e.deltaY*.001));applyView();save();},{passive:false});
   formulaPanel=new FormulaPanel($('formula-panel'));window.cubeFormulaPanel=formulaPanel;

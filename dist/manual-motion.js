@@ -1,7 +1,12 @@
 (function(root){
   const axes=['X','Y','Z'],clone=v=>JSON.parse(JSON.stringify(v));
   const presets={前:[0,0],后:[0,180],左:[0,90],右:[0,-90],上:[-90,0],下:[90,0]};
-  function transform([x,y,z],v){const r=Math.PI/180,az=(v.z||0)*r,ay=v.y*r,ax=v.x*r;[x,y]=[x*Math.cos(az)-y*Math.sin(az),x*Math.sin(az)+y*Math.cos(az)];[x,z]=[x*Math.cos(ay)+z*Math.sin(ay),-x*Math.sin(ay)+z*Math.cos(ay)];return [x,y*Math.cos(ax)-z*Math.sin(ax),y*Math.sin(ax)+z*Math.cos(ax)];}
+  function transform([x,y,z],v){const r=Math.PI/180,az=(v.z||0)*r,ay=v.y*r,ax=v.x*r,roll=(v.roll||0)*r;[x,y]=[x*Math.cos(az)-y*Math.sin(az),x*Math.sin(az)+y*Math.cos(az)];[x,z]=[x*Math.cos(ay)+z*Math.sin(ay),-x*Math.sin(ay)+z*Math.cos(ay)];[y,z]=[y*Math.cos(ax)-z*Math.sin(ax),y*Math.sin(ax)+z*Math.cos(ax)];return [x*Math.cos(roll)-y*Math.sin(roll),x*Math.sin(roll)+y*Math.cos(roll),z];}
+  function rotateView(view,axis,degrees){
+    const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),columns=[[1,0,0],[0,1,0],[0,0,1]].map(e=>{const [x,y,z]=transform(e,{...view,z:0});return axis==='X'?[x,y*c-z*s,y*s+z*c]:axis==='Y'?[x*c+z*s,y,-x*s+z*c]:[x*c-y*s,x*s+y*c,z];});
+    const sinPitch=Math.max(-1,Math.min(1,columns[1][2])),pitch=Math.abs(sinPitch)>1-1e-12?Math.sign(sinPitch)*Math.PI/2:Math.asin(sinPitch),regular=Math.abs(Math.cos(pitch))>1e-8,yaw=regular?Math.atan2(-columns[0][2],columns[2][2]):Math.atan2(columns[2][0],columns[0][0]),roll=regular?Math.atan2(-columns[1][0],columns[1][1]):0,toDegrees=x=>Math.round(x*180/Math.PI*1e10)/1e10;
+    return {...view,x:toDegrees(pitch),y:toDegrees(yaw),roll:toDegrees(roll)};
+  }
   function inverse(p,v){return [[1,0,0],[0,1,0],[0,0,1]].map(e=>transform(e,v).reduce((s,x,i)=>s+x*p[i],0));}
   function ray(x,y,dims,v,layout){
     const {w,h,huge}=layout,s=(huge?Math.min(w*.29,115):90*(v.scale||1))/Math.max(...dims),p=huge?700:900,canvas=huge||Math.max(...dims)>12,cy=h*(huge?.5:Math.max(...dims)>12?.48:.49);
@@ -15,7 +20,7 @@
   }
   class ManualMotion{
     constructor(a){
-      this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;this.viewSaveTimer=null;
+      this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;
       // Retain the original inputs for existing dimension and lock handlers.
       const original=document.getElementById(a.prefix+'manual-apply').closest('details');original.hidden=true;
       this.panel=document.createElement('section');this.panel.className='motion-panel';this.panel.innerHTML=`<button id="${a.prefix}draw-turn" class="secondary" aria-pressed="false">手动画线转动一层</button><p class="hint motion-help">点击后，在任意可见面上按住画一条竖线或横线，松开转动。起点所在行／列决定层，画线顺序决定方向。按 Esc 或再次点击按钮退出。</p><p id="${a.prefix}draw-status" class="motion-status" role="status"></p><p id="${a.prefix}manual-count" class="hint" role="status"></p><label class="animation-control"><input id="${a.prefix}manual-arrows" type="checkbox" checked>显示转动方向箭头</label>`;this.anchor=a.anchor||original;this.place();
@@ -25,22 +30,13 @@
       this.runButton=this.$('run');this.resetButton=this.$(a.huge?'reset':'reset-run');const runHandler=this.runButton.onclick,resetHandler=this.resetButton.onclick;
       this.runButton.onclick=e=>this.hasPlayback()?this.run():runHandler?.(e);this.resetButton.onclick=e=>this.hasPlayback()?this.reset():resetHandler?.(e);
       const wrap=document.createElement('div');wrap.className='motion-scene';a.scene.before(wrap);wrap.append(a.scene);this.canvas=document.createElement('canvas');this.canvas.className='motion-arrow';this.canvas.setAttribute('aria-label','画线及转动方向提示');wrap.append(this.canvas);
-      const cameras=document.createElement('div');cameras.className='motion-cameras view-controls';cameras.innerHTML='<span>观看方向</span>'+Object.keys(presets).map(name=>`<button type="button" data-camera="${name}">${name}</button>`).join('')+'<button type="button" data-camera="斜视">斜视</button><span class="motion-facing"></span>';wrap.after(cameras);this.facing=cameras.querySelector('.motion-facing');for(const b of cameras.querySelectorAll('button'))b.onclick=()=>{if(this.stroke)this.cancelStroke();const v=presets[b.dataset.camera]||[-25,-35];a.setView({x:v[0],y:v[1],z:0});a.persist();};
-      const keyHelp=document.createElement('span');keyHelp.className='motion-key-help';keyHelp.textContent='键盘方向键：上下左右转动视角，按住连续转动；输入时不触发。';cameras.append(keyHelp);a.scene.tabIndex=0;a.scene.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight');a.scene.setAttribute('aria-label',(a.scene.getAttribute('aria-label')||'魔方预览')+'，支持键盘方向键转动视角');
+      const cameras=document.createElement('div');cameras.className='motion-cameras view-controls';cameras.innerHTML='<span>观看方向</span>'+Object.keys(presets).map(name=>`<button type="button" data-camera="${name}">${name}</button>`).join('')+'<button type="button" data-camera="斜视">斜视</button><span class="motion-facing"></span>';wrap.after(cameras);this.facing=cameras.querySelector('.motion-facing');for(const b of cameras.querySelectorAll('button'))b.onclick=()=>{if(this.stroke)this.cancelStroke();const v=presets[b.dataset.camera]||[-25,-35];a.setView({x:v[0],y:v[1],z:0,roll:0});a.persist();};
+      const adjust=document.createElement('div');adjust.className='view-adjust view-controls';adjust.setAttribute('role','group');adjust.setAttribute('aria-label','鼠标调整观看视角');adjust.innerHTML='<button type="button" data-view-adjust="up">向上</button><button type="button" data-view-adjust="down">向下</button><button type="button" data-view-adjust="left">向左</button><button type="button" data-view-adjust="right">向右</button><button type="button" class="view-roll" data-view-adjust="ccw">逆时针 90°</button><button type="button" class="view-roll" data-view-adjust="cw">顺时针 90°</button>';wrap.after(adjust);for(const b of adjust.querySelectorAll('button'))b.onclick=()=>this.adjustView(b.dataset.viewAdjust);
       for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])a.scene.addEventListener(type,e=>this.pointer(type,e),true);
       const resetHint=document.createElement('p');resetHint.className='hint';resetHint.textContent='改填色、改尺寸或计算新还原方案后，手动回放记录重新开始。';this.panel.append(resetHint);
-      window.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.active){e.preventDefault();this.setActive(false);return;}this.keyboard(e);});window.addEventListener('keyup',e=>{if(/^Arrow(Up|Down|Left|Right)$/.test(e.key))this.flushView();});window.addEventListener('pagehide',()=>this.flushView());window.addEventListener('blur',()=>{this.flushView();this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.cancelStroke();this.draw();}).observe(a.scene);this.update();
+      window.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.active){e.preventDefault();this.setActive(false);}});window.addEventListener('blur',()=>{this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.cancelStroke();this.draw();}).observe(a.scene);this.update();
     }
-    keyboard(e){
-      const delta={ArrowUp:[10,0],ArrowDown:[-10,0],ArrowLeft:[0,-10],ArrowRight:[0,10]}[e.key];
-      if(!delta||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||!this.a.model())return;
-      const target=e.target;if(target?.isContentEditable||target?.closest?.('input,textarea,select,[role="textbox"],[role="combobox"],[role="spinbutton"],[role="slider"]'))return;
-      const rect=this.a.scene.getBoundingClientRect();if(!rect.width||!rect.height)return;
-      e.preventDefault();if(this.stroke){this.cancelStroke();this.message('本次画线已取消，已调整观看视角。');}
-      const view=this.a.view();this.a.setView({x:(view.x+delta[0])%360,y:(view.y+delta[1])%360});
-      clearTimeout(this.viewSaveTimer);this.viewSaveTimer=setTimeout(()=>this.flushView(),120);
-    }
-    flushView(){if(this.viewSaveTimer!==null){clearTimeout(this.viewSaveTimer);this.viewSaveTimer=null;this.a.persist();}}
+    adjustView(direction){const turn={up:['X',10],down:['X',-10],left:['Y',-10],right:['Y',10],ccw:['Z',-90],cw:['Z',90]}[direction];if(!turn||!this.a.model())return;if(this.stroke){this.cancelStroke();this.message('本次画线已取消，已调整观看视角。');}this.a.setView(rotateView(this.a.view(),...turn));this.a.persist();}
     place(anchor=this.anchor){anchor?.after(this.panel);}
     message(t){this.$('draw-status').textContent=t;}
     setActive(on){this.cancelStroke();this.active=on;this.a.scene.classList.toggle('draw-mode',on);this.$('draw-turn').setAttribute('aria-pressed',String(on));this.$('draw-turn').textContent=on?'退出画线转动（Esc）':'手动画线转动一层';this.message(on?'画线模式：在魔方面上按住画线，松开后转动；Esc 取消。':'已退出画线模式，可以拖动观看魔方。');this.draw();}
@@ -89,5 +85,6 @@
       let start=0,best=-Infinity;for(let i=0;i<64;i++){const t=i*Math.PI/32,z=point(t)[2];if(z>best){best=z;start=t;}}const sign=(axis===1?-1:1)*Math.sign(move.turns),angle=Math.abs(move.turns)===2?Math.PI:Math.PI*.72;start-=sign*angle/2;const points=Array.from({length:49},(_,i)=>point(start+sign*angle*i/48));ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle='#0b1020';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle=['#ff7b92','#70ecc8','#a6baff'][axis];ctx.lineWidth=4;ctx.stroke();const tip=points.at(-1),prev=points.at(-3),direction=Math.atan2(tip[1]-prev[1],tip[0]-prev[0]);ctx.beginPath();ctx.moveTo(tip[0],tip[1]);for(const delta of [2.6,-2.6])ctx.lineTo(tip[0]+15*Math.cos(direction+delta),tip[1]+15*Math.sin(direction+delta));ctx.closePath();ctx.fillStyle=ctx.strokeStyle;ctx.fill();
     }
   }
-  const api={transform,inverse,ray,hit,gesture,ManualMotion};if(typeof module==='object')module.exports=api;root.ManualMotion=ManualMotion;
+  ManualMotion.rotateView=rotateView;
+  const api={transform,inverse,ray,hit,gesture,rotateView,ManualMotion};if(typeof module==='object')module.exports=api;root.ManualMotion=ManualMotion;
 })(typeof window==='undefined'?globalThis:window);

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {hit,gesture,transform,inverse}=require('./dist/manual-motion');
 const layouts=[{w:500,h:335,huge:false},{w:420,h:330,huge:true}];
-const cameras=[{x:0,y:0,z:0,scale:1},{x:0,y:180,z:0,scale:1},{x:0,y:90,z:0,scale:1},{x:0,y:-90,z:0,scale:1},{x:-90,y:0,z:0,scale:1},{x:90,y:0,z:0,scale:1},{x:-25,y:-35,z:45,scale:1.2}];
+const cameras=[{x:0,y:0,z:0,scale:1},{x:0,y:180,z:0,scale:1},{x:0,y:90,z:0,scale:1},{x:0,y:-90,z:0,scale:1},{x:-90,y:0,z:0,scale:1},{x:90,y:0,z:0,scale:1},{x:-25,y:-35,z:45,scale:1.2},{x:-25,y:-35,z:0,roll:90,scale:1},{x:90,y:20,z:15,roll:-90,scale:1}];
 function project(p,dims,v,l){const s=(l.huge?Math.min(l.w*.29,115):90*v.scale)/Math.max(...dims),q=transform(p.map((x,i)=>x*s*(i===1?-1:1)),v),P=l.huge?700:900,f=P/(P-q[2]),canvas=l.huge||Math.max(...dims)>12,cy=l.h*(l.huge?.5:Math.max(...dims)>12?.48:.49);return [l.w/2+q[0]*f,canvas?cy+q[1]*f:l.h/2+(q[1]+cy-l.h/2)*f];}
 for(const layout of layouts)for(const dims of [[3,3,3],[7,7,7],[13,13,13],[201,201,201],[4,5,6],[4503599627370495,4503599627370495,4503599627370495]])for(const v of cameras){
  const [x,y]=[layout.w/2,layout.h*.49],start=hit(x,y,dims,v,layout);assert(start,'center must hit for every camera');

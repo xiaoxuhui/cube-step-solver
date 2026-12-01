@@ -2,7 +2,7 @@
   const {HugeCubeModel,MAX_DIMENSION,dimensions,count,faces,axes}=HugeCube;
   const names={U:'上',R:'右',F:'前',D:'下',L:'左',B:'后'},paintNames={w:'白',r:'红',g:'绿',y:'黄',o:'橙',b:'蓝'},hex={w:'#f3f4ef',r:'#ef5966',g:'#43c99a',y:'#f3d358',o:'#f6984c',b:'#508aeb','*':'#07090e','?':'#323d50'};
   const fmt=n=>n.toLocaleString('zh-CN'),$=id=>document.getElementById('huge-'+id);
-  let model=null,root=null,centers=['w','r','g','y','o','b'],selected='F',face='F',row=0,col=0,plan=null,cursor=0,start=null,playing=false,animating=false,formulaLocked=false,epoch=0,resetPending=false,scrambleCount=null,view={x:-25,y:-35},sampleRevision=-1,sampleCache=new Map(),prefs={parallel:false,speed:4,animation:true};
+  let model=null,root=null,centers=['w','r','g','y','o','b'],selected='F',face='F',row=0,col=0,plan=null,cursor=0,start=null,playing=false,animating=false,formulaLocked=false,epoch=0,resetPending=false,scrambleCount=null,view={x:-25,y:-35,z:0,roll:0},sampleRevision=-1,sampleCache=new Map(),prefs={parallel:false,speed:4,animation:true};
   let manualMotion=null,activeGroup=null;
   const normal=()=>document.querySelector('.workspace');
   function note(text,error=false){$('status').textContent=text;$('status').className='status'+(error?' error':'');}
@@ -42,7 +42,7 @@
     if(canvas.width!==Math.round(width*dpr)||canvas.height!==height*dpr){canvas.width=Math.round(width*dpr);canvas.height=height*dpr;}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
     const scale=Math.min(width*.29,115)/Math.max(...model.dims),ax=view.x*Math.PI/180,ay=view.y*Math.PI/180;
-    function transform(p){const x=p[0]*Math.cos(ay)+p[2]*Math.sin(ay),z=-p[0]*Math.sin(ay)+p[2]*Math.cos(ay);return [x,p[1]*Math.cos(ax)-z*Math.sin(ax),p[1]*Math.sin(ax)+z*Math.cos(ax)];}
+    function transform(p){let [x,y,z]=p;const az=(view.z||0)*Math.PI/180,roll=(view.roll||0)*Math.PI/180;[x,y]=[x*Math.cos(az)-y*Math.sin(az),x*Math.sin(az)+y*Math.cos(az)];[x,z]=[x*Math.cos(ay)+z*Math.sin(ay),-x*Math.sin(ay)+z*Math.cos(ay)];[y,z]=[y*Math.cos(ax)-z*Math.sin(ax),y*Math.sin(ax)+z*Math.cos(ax)];return [x*Math.cos(roll)-y*Math.sin(roll),x*Math.sin(roll)+y*Math.cos(roll),z];}
     function rotate(p,axis,angle){const c=Math.cos(angle),s=Math.sin(angle),[x,y,z]=p;return axis==='X'?[x,y*c-z*s,y*s+z*c]:axis==='Y'?[x*c+z*s,y,-x*s+z*c]:[x*c-y*s,x*s+y*c,z];}
     const turning=(group||[]).map(m=>({...m,a:axes.indexOf(m.axis),coordinate:2*m.layer-model.dims[axes.indexOf(m.axis)]+1,angle:(m.axis==='Y'?-1:1)*m.turns*Math.PI/2*t})),polygons=[];
     for(const f of faces){const [rows,cols]=model.shapes[f],first=model.geometry(f,0,0),rowNext=model.geometry(f,1,0),colNext=model.geometry(f,0,1);
@@ -97,14 +97,14 @@
     $('paint-block').onclick=()=>{try{paintBlock(false);}catch(e){note(e.message,true);}};$('apply-text').onclick=()=>{try{paintBlock(true);}catch(e){note(e.message,true);}};
     $('clear').onclick=()=>{discard();model.reset(true);scrambleCount=null;render();note('已清空。超大尺寸复杂自填状态不保证能求解。');};$('mask-empty').onclick=()=>{model.maskEmpty();discard();render();note('所有未填格已设为黑色忽略。');};
     for(const b of root.querySelectorAll('[data-huge-face]'))b.onclick=()=>{face=b.dataset.hugeFace;row=col=0;localGrid();update();save();};
-    let pointer=null;$('canvas').onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY};$('canvas').setPointerCapture(e.pointerId);};$('canvas').onpointermove=e=>{if(pointer){view.y+=(e.clientX-pointer.x)*.5;view.x-=(e.clientY-pointer.y)*.5;pointer={x:e.clientX,y:e.clientY};if(!animating)draw();}};$('canvas').onpointerup=$('canvas').onpointercancel=()=>{pointer=null;save();};
+    let pointer=null;$('canvas').onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY};$('canvas').setPointerCapture(e.pointerId);};$('canvas').onpointermove=e=>{if(pointer){view=ManualMotion.rotateView(ManualMotion.rotateView(view,'Y',(e.clientX-pointer.x)*.5),'X',-(e.clientY-pointer.y)*.5);pointer={x:e.clientX,y:e.clientY};if(!animating)draw();}};$('canvas').onpointerup=$('canvas').onpointercancel=()=>{pointer=null;save();};
     manualMotion=new ManualMotion({prefix:'huge-',anchor:$('instruction'),huge:true,scene:$('canvas'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);draw();},hasPlan:()=>plan!==null||!!window.cubeFormulaPanel?.result,speed:()=>prefs.speed,running:on=>{playing=on;epoch++;},rewind:rewindManual,locked:()=>animating||playing||formulaLocked,before:()=>discard(false,true),turn,refresh:render,persist:save,upcoming:()=>activeGroup||(window.cubeFormulaPanel?.result?window.cubeFormulaPanel.steps[window.cubeFormulaPanel.cursor]?.moves:plan?.[cursor])});
     window.addEventListener('resize',()=>{if(model&&!root.hidden&&!animating)draw();});
     for(const id of ['demo','random-black','all-black'])document.getElementById(id).addEventListener('click',e=>{if(!model)return;e.stopImmediatePropagation();e.preventDefault();if(!animating&&!playing)({'demo':generate,'random-black':randomBlack,'all-black':allBlack}[id])();},true);
   }
   function open(dims,options={}){
     dimensions(dims);if(animating||playing)return;mount();discard();model=options.state?HugeCubeModel.restore(options.state):new HugeCubeModel(dims);centers=options.centers||centers;
-    if(options.view&&[options.view.x,options.view.y].every(Number.isFinite))view={...options.view};manualMotion.restore(options.manualJournal);
+    if(options.view&&[options.view.x,options.view.y].every(Number.isFinite))view={...options.view,z:Number.isFinite(options.view.z)?options.view.z:0,roll:Number.isFinite(options.view.roll)?options.view.roll:0};manualMotion.restore(options.manualJournal);
     prefs={...prefs,...options.prefs};scrambleCount=options.scrambleCount??null;face=faces.includes(options.face)?options.face:'F';row=options.row||0;col=options.col||0;sampleRevision=-1;
     normal().hidden=true;normal().style.display='none';root.hidden=false;root.style.display='block';dims.forEach((n,i)=>document.getElementById('size-'+axes[i].toLowerCase()).value=n);
     document.querySelector('.size-panel').classList.add('huge-active');document.getElementById('size-tag').textContent='超大尺寸';document.getElementById('solver-scope').textContent='超大尺寸自动按需计算，不分配全部格子。支持随机生成、精确行列填色、手动转动及已知记录还原。';

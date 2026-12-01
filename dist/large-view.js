@@ -67,7 +67,7 @@
       const width=scene.clientWidth||400,height=scene.clientHeight||335,dpr=Math.min(2,root.devicePixelRatio||1);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
       const ctx=canvas.getContext('2d'),scale=90/Math.max(...model.dims)*view.scale;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
       const [ax,ay,az]=[view.x,view.y,view.z].map(x=>x*Math.PI/180),cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
-      function transform(v){let [x,y,z]=v;[x,y]=[x*cz-y*sz,x*sz+y*cz];[x,z]=[x*cy+z*sy,-x*sy+z*cy];return [x,y*cx-z*sx,y*sx+z*cx];}
+      function transform(v){let [x,y,z]=v;[x,y]=[x*cz-y*sz,x*sz+y*cz];[x,z]=[x*cy+z*sy,-x*sy+z*cy];[y,z]=[y*cx-z*sx,y*sx+z*cx];const roll=(view.roll||0)*Math.PI/180,c=Math.cos(roll),s=Math.sin(roll);return [x*c-y*s,x*s+y*c,z];}
       const turns=rotation?(Array.isArray(rotation)?rotation:[rotation]):[];
       const patchKey=turns.length?turns.map(turn=>turn.axis+':'+turn.coordinate).join('|'):'idle';
       if(this.patchModel!==model||this.patchKey!==patchKey){this.patchModel=model;this.patchKey=patchKey;this.patches=buildPatches(model,rotation,12,1);}
