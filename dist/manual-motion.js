@@ -32,12 +32,27 @@
       const wrap=document.createElement('div');wrap.className='motion-scene';a.scene.before(wrap);wrap.append(a.scene);this.canvas=document.createElement('canvas');this.canvas.className='motion-arrow';this.canvas.setAttribute('aria-label','画线及转动方向提示');wrap.append(this.canvas);
       const cameras=document.createElement('div');cameras.className='motion-cameras view-controls';cameras.innerHTML='<span>观看方向</span>'+Object.keys(presets).map(name=>`<button type="button" data-camera="${name}">${name}</button>`).join('')+'<button type="button" data-camera="斜视">斜视</button><span class="motion-facing"></span>';wrap.after(cameras);this.facing=cameras.querySelector('.motion-facing');for(const b of cameras.querySelectorAll('button'))b.onclick=()=>{if(this.stroke)this.cancelStroke();const v=presets[b.dataset.camera]||[-25,-35];a.setView({x:v[0],y:v[1],z:0,roll:0});a.persist();};
       const adjust=document.createElement('div');adjust.className='view-adjust view-controls';adjust.setAttribute('role','group');adjust.setAttribute('aria-label','鼠标调整观看视角');adjust.innerHTML='<button type="button" data-view-adjust="up">向上</button><button type="button" data-view-adjust="down">向下</button><button type="button" data-view-adjust="left">向左</button><button type="button" data-view-adjust="right">向右</button><button type="button" class="view-roll" data-view-adjust="ccw">逆时针 10°</button><button type="button" class="view-roll" data-view-adjust="cw">顺时针 10°</button>';wrap.after(adjust);for(const b of adjust.querySelectorAll('button'))b.onclick=()=>this.adjustView(b.dataset.viewAdjust);
+      this.arrangeLayout(wrap,cameras,adjust);
       for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])a.scene.addEventListener(type,e=>this.pointer(type,e),true);
-      const resetHint=document.createElement('p');resetHint.className='hint';resetHint.textContent='改填色、改尺寸或计算新还原方案后，手动回放记录重新开始。';this.panel.append(resetHint);
+      const resetHint=document.createElement('p');resetHint.className='hint';resetHint.textContent='改填色、改尺寸或计算新还原方案后，手动回放记录重新开始。';this.parameters.append(resetHint);
       window.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.active){e.preventDefault();this.setActive(false);}});window.addEventListener('blur',()=>{this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.cancelStroke();this.draw();}).observe(a.scene);this.update();
     }
     adjustView(direction){const turn={up:['X',10],down:['X',-10],left:['Y',-10],right:['Y',10],ccw:['Z',-10],cw:['Z',10]}[direction];if(!turn||!this.a.model())return;if(this.stroke){this.cancelStroke();this.message('本次画线已取消，已调整观看视角。');}this.a.setView(rotateView(this.a.view(),...turn));this.a.persist();}
-    place(anchor=this.anchor){anchor?.after(this.panel);}
+    arrangeLayout(wrap,cameras,adjust){
+      const a=this.a,host=a.scene.closest('.panel');host.classList.add('preview-panel');
+      this.topTools=document.createElement('div');this.topTools.className='view-main-tools';(host.querySelector(':scope > .panel-heading')||host.querySelector(':scope > h2')).after(this.topTools);this.topTools.append(adjust);this.place();
+      if(!host.querySelector(':scope > .view-legend')){const legend=document.createElement('div');legend.className='view-legend';legend.innerHTML='<span><i class="axis-x"></i>X 左右轴</span><span><i class="axis-y"></i>Y 上下轴</span><span><i class="axis-z"></i>Z 前后轴</span>';this.topTools.after(legend);}
+      this.parameters=document.createElement('section');this.parameters.className='view-settings';this.parameters.setAttribute('aria-label','其他参数');this.parameters.innerHTML='<h3>其他参数</h3>';host.append(this.parameters);
+      const native=document.createElement('div');native.className='playback-settings';this.parameters.append(native);
+      const animation=this.$(a.huge?'animation':'animation-enabled').closest('label'),runHelp=animation.nextElementSibling,parallel=this.$(a.huge?'parallel':'parallel-enabled').closest('label'),parallelHelp=parallel.nextElementSibling;
+      native.append(parallel);if(parallelHelp?.matches('p.run-help'))native.append(parallelHelp);native.append(this.$(a.huge?'speed':'run-speed').closest('label'));if(!a.huge)native.append(this.$('run-speed-number').closest('label'));native.append(animation);if(runHelp?.matches('p.run-help'))native.append(runHelp);if(!a.huge)native.append(this.$('solver-method'));
+      this.parameters.append(cameras);const axes=host.querySelector('[aria-label="绕轴查看魔方"]');if(axes){const home=document.getElementById('home-view');if(home)axes.append(home);this.parameters.append(axes);}
+      this.parameters.append(this.panel.querySelector('.motion-help'),this.$('manual-count'),this.$('manual-arrows').closest('label'));
+      const hint=wrap.nextElementSibling;if(a.huge&&hint?.matches('p.hint'))this.parameters.append(hint);
+      // Keep changing status text below the cube so a stroke never shifts its own hit area.
+      wrap.after(this.$('draw-status'));
+    }
+    place(anchor=this.anchor){if(this.topTools)this.topTools.append(this.panel);else anchor?.after(this.panel);}
     message(t){this.$('draw-status').textContent=t;}
     setActive(on){this.cancelStroke();this.active=on;this.a.scene.classList.toggle('draw-mode',on);this.$('draw-turn').setAttribute('aria-pressed',String(on));this.$('draw-turn').textContent=on?'退出画线转动（Esc）':'手动画线转动一层';this.message(on?'画线模式：在魔方面上按住画线，松开后转动；Esc 取消。':'已退出画线模式，可以拖动观看魔方。');this.draw();}
     cancelStroke(){const id=this.stroke?.id;this.stroke=null;if(id!==undefined&&this.a.scene.hasPointerCapture(id))this.a.scene.releasePointerCapture(id);}
