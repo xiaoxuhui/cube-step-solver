@@ -24,3 +24,9 @@ test('route identity ignores camera and speed; import merging preserves both pat
  const different=JSON.parse(JSON.stringify(normal));different.snapshot.manualJournal.cursor=0;
  const merged=routes.merge({version:1,entries:[normal]},{version:1,entries:[different]});assert.equal(merged.entries.length,2);assert.equal(new Set(merged.entries.map(e=>e.id)).size,2);routes.validate(JSON.stringify(merged));
 });
+test('export cleanup removes only the exact routes backed up, preserving new or changed routes',()=>{
+ const newer=JSON.parse(JSON.stringify(normal));newer.id='new-during-save';
+ const changed=JSON.parse(JSON.stringify(normal));changed.snapshot.manualJournal.cursor=0;
+ const exported={version:1,entries:[normal]};assert.deepEqual(routes.removeExported({version:1,entries:[normal,newer]},exported).entries,[newer]);
+ assert.deepEqual(routes.removeExported({version:1,entries:[changed,newer]},exported).entries,[changed,newer]);
+});

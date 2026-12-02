@@ -36,7 +36,8 @@
   function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:null;return labels[entry.kind]+(dims?' · '+dims.join(' × '):'');}
   function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
   function merge(first,second){const entries=[],ids=new Set(),seen=new Set();for(const item of [...first.entries,...second.entries]){const sig=item.kind+':'+signature(item.kind,item.snapshot);if(seen.has(sig))continue;const e=clone(item);if(ids.has(e.id))e.id=(root.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));ids.add(e.id);seen.add(sig);entries.push(e);}return {version:1,entries};}
-  const api={key,validate,checkEntry,journal,describe,signature,merge};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
+  function removeExported(current,exported){const saved=new Set(exported.entries.map(e=>e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)));return {version:1,entries:current.entries.filter(e=>!saved.has(e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)))};}
+  const api={key,validate,checkEntry,journal,describe,signature,merge,removeExported};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
   if(!root.document)return;
   let library={version:1,entries:[]},readError=false;const providers=new Map();
   const status=document.getElementById('route-library-status'),list=document.getElementById('route-library-list');
@@ -81,7 +82,8 @@
       const details=document.createElement('details'),label=document.createElement('summary'),moves=document.createElement('p');label.textContent='查看完整步骤';moves.className='route-sequence';details.append(label,moves);details.ontoggle=()=>{if(details.open)moves.textContent=sequence(entry)||'这条路线只保存了起始状态。';};item.append(title,summary,time,actions,details);list.append(item);
     }
   }
-  Object.assign(api,{archive,load,current,render,beforeLeave,register:(kind,getter)=>providers.set(kind,getter)});render();
+  function clearExported(raw){const exported=raw?validate(raw):{version:1,entries:[]},stored=localStorage.getItem(key),current=stored?validate(stored):{version:1,entries:[]},next=removeExported(current,exported),removed=current.entries.length-next.entries.length;write(next);note('已清空成功导出的 '+removed+' 条旧路线；当前魔方和移动记录保留。');return {removed,remaining:next.entries.length};}
+  Object.assign(api,{archive,load,current,render,beforeLeave,clearExported,register:(kind,getter)=>providers.set(kind,getter)});render();
   const mutations=new Set(['demo','random-black','all-black','clear','mask-empty','apply-size','fill-max-size','apply-face','manual-apply','solve','solve-parallel','formula-solve','formula-parallel','huge-shuffle','huge-paint','huge-paint-block','huge-apply-text','huge-clear','huge-mask-empty','huge-manual-apply','huge-solve','huge-solve-parallel','poly-shuffle','poly-solve','poly-formula']);
   function guard(event){const target=event.target.closest?.('button,canvas,select');if(!target||target.disabled||locked())return;const mutation=event.type==='click'&&(mutations.has(target.id)||target.matches('#net button[data-cell],#huge-grid button[data-row],[data-route-change]'))||event.type==='change'&&target.matches('#centers select');if(!mutation)return;try{beforeLeave();}catch(error){event.preventDefault();event.stopImmediatePropagation();if(target.matches('#centers select')){const active=current(),i=[...document.querySelectorAll('#centers select')].indexOf(target);target.value=active.snapshot.centers[i];}note(error.message,true);}}
   document.addEventListener('click',guard,true);document.addEventListener('change',guard,true);
