@@ -67,10 +67,10 @@
   }
   let normalTag=$('size-tag').textContent;
   function select(next,initial=false){
-    if(next!=='normal'&&!titles[next])return false;
+    if(next!=='normal'&&!Object.hasOwn(titles,next))return false;
     if(!initial&&(busy||playing||type==='normal'&&($('demo').disabled||window.cubeFormulaPanel?.busy||window.cubeFormulaPanel?.playing||window.cubeFormulaPanel?.animating))){$('puzzle-type-note').textContent='请先暂停运行，等当前转动完成后再切换类型。';return false;}
     if(type==='normal'){normalTag=$('size-tag').textContent;for(const prefix of ['','huge-']){const b=$(prefix+'draw-turn');if(b?.getAttribute('aria-pressed')==='true')b.click();}}
-    type=next;document.body.dataset.puzzleType=type;root.hidden=type==='normal';$('puzzle-type-note').textContent=descriptions[type];for(const b of document.querySelectorAll('[data-puzzle-type]'))b.setAttribute('aria-pressed',String(b.dataset.puzzleType===type));
+    type=next;document.body.dataset.puzzleType=type;root.hidden=type==='normal';$('puzzle-type-note').textContent=descriptions[type];for(const b of document.querySelectorAll('button[data-puzzle-type]'))b.setAttribute('aria-pressed',String(b.dataset.puzzleType===type));
     if(type==='normal'){$('size-tag').textContent=normalTag;save();window.dispatchEvent(new Event('resize'));return true;}
     model=getModel(type);if(!store.puzzles[type])store.puzzles[type]=defaults();const v=current();v.view={...defaults().view,...v.view};v.prefs={...defaults().prefs,...v.prefs};snapshotState();$('poly-title').textContent=titles[type];$('size-tag').textContent=titles[type];$('poly-description').textContent=descriptions[type];$('poly-formula').hidden=type!=='mirror';$('poly-arrows').checked=v.prefs.arrows!==false;
     $('poly-method').textContent=type==='mirror'?'可以按操作记录逆转还原，也可以按当前块形计算三阶 CFOP。两种方式都验证最终形状。':'支持页面内随机打乱、手动转动和按记录逆转还原。当前未接入任意手填颜色的公式求解。';
@@ -83,7 +83,7 @@
   const manualTools=document.createElement('div');manualTools.className='poly-manual';manualTools.append(root.querySelector('.poly-input>h3'),root.querySelector('.poly-direction'),$('poly-moves'));root.querySelector('.view-adjust').after(manualTools);
   root.querySelector('.poly-preview .poly-heading').append($('poly-shuffle'));
   for(const b of root.querySelectorAll('[data-poly-view]'))b.classList.add('secondary');
-  for(const b of document.querySelectorAll('[data-puzzle-type]')){b.classList.add('secondary');b.onclick=()=>select(b.dataset.puzzleType);}
+  for(const b of document.querySelectorAll('button[data-puzzle-type]')){b.classList.add('secondary');b.onclick=()=>select(b.dataset.puzzleType);}
   let savedType='normal';try{savedType=localStorage.getItem('cube-puzzle-type')||'normal';}catch{}select(savedType,true);window.addEventListener('resize',()=>{if(type!=='normal')draw();});
   window.SpecialPuzzleApp={select,get type(){return type;},get model(){return model;},snapshot:()=>type==='normal'?null:JSON.parse(JSON.stringify(current())),isSolved:()=>type!=='normal'&&model.isSolved(state)};
 })();

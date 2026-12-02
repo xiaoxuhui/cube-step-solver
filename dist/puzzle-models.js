@@ -9,7 +9,7 @@
   const titles={mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔魔方'};
   function clip(poly,n,h,positive){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=dot(a,n)-h,db=dot(b,n)-h,inside=positive?da>=-1e-9:da<=1e-9,next=positive?db>=-1e-9:db<=1e-9;if(inside)out.push(a);if(inside!==next)out.push(add(a,mul(sub(b,a),da/(da-db))));}return out.filter((p,i)=>!i||dist(p,out[i-1])>1e-8);}
   class PuzzleModel{
-    constructor(type){if(!titles[type])throw Error('未知魔方类型');this.type=type;this.slots=[];this.moves=[];this.cache=new Map();if(type==='mirror')this.buildMirror();else if(type==='megaminx')this.buildMegaminx();else this.buildPyraminx();this.solved=this.slots.map((_,i)=>i);}
+    constructor(type){if(!Object.hasOwn(titles,type))throw Error('未知魔方类型');this.type=type;this.slots=[];this.moves=[];this.cache=new Map();if(type==='mirror')this.buildMirror();else if(type==='megaminx')this.buildMegaminx();else this.buildPyraminx();this.solved=this.slots.map((_,i)=>i);}
     slot(face,poly,normal,extra={}){const slot={face,poly,normal,center:mean(poly),...extra};this.slots.push(slot);return slot;}
     buildMegaminx(){
       const p=(1+Math.sqrt(5))/2,normals=[];
@@ -81,7 +81,7 @@
       const i=this.slots.findIndex(s=>s.outer&&dist(s.owner,mul(cell.p,.5))<1e-7&&dist(s.normal,cell.n)<1e-7);out.push('URFDLB'[this.slots[state[i]].face]);}return out.join('');}
     cubeMove(move){const axis=['X','Y','Z'].indexOf(move.axis),sign=move.layer===2?1:-1,n=[0,0,0];n[axis]=sign;const index=this.moves.findIndex(s=>dist(s.axis,n)<1e-7);if(move.layer===1)throw Error('镜面公式含中层动作，无法转为外层记号');return {index,turns:move.turns*sign};}
   }
-  function validateStore(text){const data=JSON.parse(text);if(!data||data.version!==1||!data.puzzles||typeof data.puzzles!=='object'||Array.isArray(data.puzzles)||Object.keys(data.puzzles).some(k=>!titles[k]))throw Error('类型存档格式无效');for(const [type,v] of Object.entries(data.puzzles)){
+  function validateStore(text){const data=JSON.parse(text);if(!data||data.version!==1||!data.puzzles||typeof data.puzzles!=='object'||Array.isArray(data.puzzles)||Object.keys(data.puzzles).some(k=>!Object.hasOwn(titles,k)))throw Error('类型存档格式无效');for(const [type,v] of Object.entries(data.puzzles)){
     const model=new PuzzleModel(type);if(!v||!Array.isArray(v.base)||!Array.isArray(v.records)||v.base.length>10000||v.records.length>10000||!Number.isInteger(v.cursor)||v.cursor<0||v.cursor>v.records.length)throw Error('类型回放记录无效');for(const move of [...v.base,...v.records])model.normalize(move);
     if(v.mode!==undefined&&!['manual','restore','formula'].includes(v.mode))throw Error('类型回放模式无效');if(v.view&&(![v.view.x,v.view.y,v.view.roll,v.view.scale].every(Number.isFinite)||v.view.scale<.5||v.view.scale>1.5))throw Error('类型视角无效');
     if(v.prefs&&(!Number.isFinite(v.prefs.speed)||v.prefs.speed<.5||v.prefs.speed>120||typeof v.prefs.animation!=='boolean'||v.prefs.arrows!==undefined&&typeof v.prefs.arrows!=='boolean'))throw Error('类型运行参数无效');
