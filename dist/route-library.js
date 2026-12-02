@@ -35,11 +35,25 @@
   function journal(entry){return entry.kind==='normal'||entry.kind==='huge'?entry.snapshot.manualJournal:entry.snapshot;}
   function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:entry.kind==='mirror'?Array(3).fill(entry.snapshot.order??3):null;return labels[entry.kind]+(dims?' · '+dims.join(' × '):'');}
   function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{...(kind==='mirror'?{order:v.order??3}:{}),base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
-  function merge(first,second){const entries=[],ids=new Set(),seen=new Set();for(const item of [...first.entries,...second.entries]){const sig=item.kind+':'+signature(item.kind,item.snapshot);if(seen.has(sig))continue;const e=clone(item);if(ids.has(e.id))e.id=(root.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));ids.add(e.id);seen.add(sig);entries.push(e);}return {version:1,entries};}
+  function pathKey(entry){const v=entry.snapshot,flat=entry.kind!=='normal'&&entry.kind!=='huge',period=entry.kind==='megaminx'?5:entry.kind==='pyraminx'?3:4,move=m=>[m.index,((m.turns%period)+period)%period],groups=list=>list.map(g=>g.map(m=>[m.axis,m.layer,((m.turns%4)+4)%4]).sort((a,b)=>a[1]-b[1]));return JSON.stringify(flat?{kind:entry.kind,order:entry.kind==='mirror'?v.order??3:undefined,base:v.base.map(move),records:v.records.map(move)}:{kind:entry.kind,dimensions:entry.kind==='normal'?v.dimensions:v.state.dimensions,centers:v.centers,records:groups(v.manualJournal.records)});}
+  function sameRoute(a,b,context={}){
+    if(a.kind!==b.kind||pathKey(a)!==pathKey(b))return false;
+    if(a.kind!=='normal'&&a.kind!=='huge')return true;
+    const from=a.snapshot,to=b.snapshot,j=from.manualJournal,target=to.manualJournal.cursor;
+    if(a.kind==='huge'){const H=typeof module!=='undefined'?require('./huge-model.js'):root.HugeCube,model=H.HugeCubeModel.restore(from.state);if(j.cursor<target)for(let i=j.cursor;i<target;i++)model.apply(j.records[i]);else for(let i=j.cursor-1;i>=target;i--)model.apply(model.inverse(j.records[i]));return JSON.stringify(model.snapshot())===JSON.stringify(to.state);}
+    if(j.cursor===target)return from.stickers.every((c,i)=>c===to.stickers[i]);
+    const dims=from.dimensions,C=typeof module!=='undefined'?require('./cuboid.js'):root.Cuboid,active=root.CubeNormalFormulaAdapter?.model();let model=active&&active.dims.every((n,i)=>n===dims[i])?active:context.model;
+    if(!model||model.dims.some((n,i)=>n!==dims[i]))context.model=model=new C.CuboidModel(dims);
+    const stickers=[...from.stickers],apply=(group,inverse)=>{for(const move of group){const p=model.sparsePermutation(inverse?model.inverse(move):move),values=Array.from(p.from,i=>stickers[i]);for(let k=0;k<p.to.length;k++)stickers[p.to[k]]=values[k];}};
+    if(j.cursor<target)for(let i=j.cursor;i<target;i++)apply(j.records[i],false);else for(let i=j.cursor-1;i>=target;i--)apply(j.records[i],true);
+    return stickers.every((c,i)=>c===to.stickers[i]);
+  }
+  function deduplicate(data){const entries=[],buckets=new Map(),ids=new Set(),context={};for(const item of data.entries){const key=pathKey(item),bucket=buckets.get(key)||[];if(bucket.some(existing=>sameRoute(existing,item,context)))continue;const e=clone(item);if(ids.has(e.id))e.id=(root.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));ids.add(e.id);entries.push(e);bucket.push(e);buckets.set(key,bucket);}return {version:1,entries};}
+  function merge(first,second){return deduplicate({version:1,entries:[...first.entries,...second.entries]});}
   function removeExported(current,exported){const saved=new Set(exported.entries.map(e=>e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)));return {version:1,entries:current.entries.filter(e=>!saved.has(e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)))};}
-  const api={key,validate,checkEntry,journal,describe,signature,merge,removeExported};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
+  const api={key,validate,checkEntry,journal,describe,signature,pathKey,sameRoute,deduplicate,merge,removeExported};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
   if(!root.document)return;
-  let library={version:1,entries:[]},readError=false;const providers=new Map();
+  let library={version:1,entries:[]},readError=false;const providers=new Map(),autoKey='cube-route-auto-save-v1';
   const status=document.getElementById('route-library-status'),list=document.getElementById('route-library-list');
   const note=(text,error=false)=>{status.textContent=text;status.className='status'+(error?' error':'');};
   try{const saved=localStorage.getItem(key);if(saved)library=validate(saved);}catch{readError=true;note('路线库暂时无法读取，请先导出存档保留原数据。',true);}
@@ -47,9 +61,9 @@
   function archive(kind,snapshot){
     if(readError)throw Error('路线库无法读取，本次操作未执行；请先导出存档保留原数据。');
     const entry=checkEntry({id:root.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),createdAt:new Date().toISOString(),kind,snapshot:clone(snapshot)});
-    const sig=signature(kind,entry.snapshot),existing=library.entries.find(e=>e.kind===kind&&signature(kind,e.snapshot)===sig);
-    if(existing)return existing;
-    write({version:1,entries:[entry,...library.entries]});note('原来的完整路线已自动保存。');return entry;
+    const context={},existing=library.entries.find(e=>sameRoute(e,entry,context));
+    if(existing){note('这条完整路线已在路线库中，未重复保存。');return existing;}
+    write({version:1,entries:[entry,...library.entries]});note('完整路线已保存到路线库。');return entry;
   }
   function current(){
     const special=root.SpecialPuzzleApp?.type||localStorage.getItem('cube-puzzle-type');
@@ -57,14 +71,15 @@
     const kind=root.HugeCubeApp?.active||localStorage.getItem('cube-huge-active')==='1'?'huge':'normal',live=providers.get(kind)?.();if(live)return {kind,...live};const raw=localStorage.getItem(kind==='huge'?'cube-huge-v1':'cube-step-v1');if(!raw)return null;
     const snapshot=JSON.parse(raw);snapshot.manualJournal??={records:[],cursor:0};return {kind,snapshot};
   }
-  function beforeLeave(){const active=current();if(!active)return null;if(!active.meaningful&&!journal(active).records.length)return null;return archive(active.kind,active.snapshot);}
+  function autoEnabled(){try{return localStorage.getItem(autoKey)==='1';}catch{return false;}}
+  function beforeLeave(){if(!autoEnabled())return null;const active=current();if(!active)return null;if(!active.meaningful&&!journal(active).records.length)return null;return archive(active.kind,active.snapshot);}
   function locked(){if(root.SpecialPuzzleApp?.type!=='normal'&&root.SpecialPuzzleApp?.locked)return true;const prefix=localStorage.getItem('cube-huge-active')==='1'?'huge-':'';return root.SpecialPuzzleApp?.type==='normal'&&(document.getElementById(prefix+'draw-turn')?.disabled||document.getElementById('demo')?.disabled||root.cubeFormulaPanel?.busy||root.cubeFormulaPanel?.playing||root.cubeFormulaPanel?.animating);}
   function load(id){
     if(locked()){note('请先暂停运行，等当前转动完成后载入路线。',true);return;}
     const route=library.entries.find(e=>e.id===id);if(!route)return;
     let before;
     try{
-      checkEntry(route);const active=current();if(active)archive(active.kind,active.snapshot);
+      checkEntry(route);if(autoEnabled()){const active=current();if(active&&(active.meaningful||journal(active).records.length)&&!sameRoute(active,route))archive(active.kind,active.snapshot);}
       before=Object.fromEntries(activeKeys.map(k=>[k,localStorage.getItem(k)]));
       if(route.kind==='normal'){localStorage.setItem('cube-step-v1',JSON.stringify(route.snapshot));localStorage.removeItem('cube-huge-active');localStorage.setItem('cube-puzzle-type','normal');}
       else if(route.kind==='huge'){localStorage.setItem('cube-huge-v1',JSON.stringify(route.snapshot));localStorage.setItem('cube-huge-active','1');localStorage.setItem('cube-puzzle-type','normal');}
@@ -75,7 +90,7 @@
   function sequence(entry){const j=journal(entry);if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
   function render(){
     if(!list)return;document.getElementById('route-library-count').textContent=library.entries.length+' 条';list.replaceChildren();
-    if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent='还没有保存的旧路线。任何离开或替换当前路线的操作，都会先在这里保留旧路线。';list.append(p);return;}
+    if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent=autoEnabled()?'路线库为空。离开或替换当前路线时会自动保存。':'路线库为空。自动入库已关闭，需要时可手动保存当前路线。';list.append(p);return;}
     for(const entry of library.entries){
       const item=document.createElement('article');item.className='route-entry';item.dataset.routeId=entry.id;const title=document.createElement('h3');title.textContent=describe(entry);const j=journal(entry),summary=document.createElement('p');summary.className='hint';summary.textContent='完整路线 '+j.records.length+' 组 · 保存位置第 '+j.cursor+' 组';const time=document.createElement('p');time.className='route-time';time.textContent=new Date(entry.createdAt).toLocaleString('zh-CN',{hour12:false});
       const actions=document.createElement('div');actions.className='route-entry-actions';const open=document.createElement('button');open.className='secondary';open.dataset.routeLoad=entry.id;open.textContent='载入路线';open.onclick=()=>load(entry.id);const remove=document.createElement('button');remove.className='text-button';remove.textContent='删除';remove.onclick=()=>{if(!root.confirm('删除这条路线？请先导出存档保留备份。'))return;try{write({version:1,entries:library.entries.filter(e=>e.id!==entry.id)});note('该路线已删除，当前魔方未改变。');}catch(e){note(e.message,true);}};actions.append(open,remove);
@@ -83,9 +98,13 @@
     }
   }
   function clearExported(raw){const exported=raw?validate(raw):{version:1,entries:[]},stored=localStorage.getItem(key),current=stored?validate(stored):{version:1,entries:[]},next=removeExported(current,exported),removed=current.entries.length-next.entries.length;write(next);note('已清空成功导出的 '+removed+' 条旧路线；当前魔方和移动记录保留。');return {removed,remaining:next.entries.length};}
-  Object.assign(api,{archive,load,current,render,beforeLeave,clearExported,register:(kind,getter)=>providers.set(kind,getter)});render();
+  Object.assign(api,{archive,load,current,render,beforeLeave,autoEnabled,clearExported,register:(kind,getter)=>providers.set(kind,getter)});render();
+  const automatic=document.getElementById('route-auto-save');automatic.checked=autoEnabled();automatic.onchange=()=>{try{if(automatic.checked)localStorage.setItem(autoKey,'1');else localStorage.removeItem(autoKey);render();note(automatic.checked?'已开启自动保存旧路线。':'自动入库已关闭；当前魔方和回放位置仍会自动保存。');}catch{automatic.checked=autoEnabled();note('设置未能保存，请清理不需要的路线后重试。',true);}};
+  document.getElementById('route-save-current').onclick=()=>{if(locked()){note('请先暂停运行，等当前转动完成后再保存路线。',true);return;}try{const active=current();if(active)archive(active.kind,active.snapshot);}catch(e){note(e.message,true);}};
+  document.getElementById('route-merge-duplicates').onclick=()=>{try{const raw=localStorage.getItem(key),stored=raw?validate(raw):{version:1,entries:[]},next=deduplicate(stored),removed=stored.entries.length-next.entries.length;write(next);note('已合并 '+removed+' 条重复路线，不同起点和不同分支均保留。');}catch(e){note(e.message,true);}};
+  document.getElementById('route-clear-all').onclick=()=>{if(!root.confirm('清空整个路线库？当前魔方和移动记录会保留；需要备份可先使用“导出并清空路线库”。'))return;try{write({version:1,entries:[]});readError=false;note('路线库已清空，当前魔方和移动记录保留。');}catch(e){note(e.message,true);}};
   const mutations=new Set(['demo','random-black','all-black','clear','mask-empty','apply-size','fill-max-size','apply-face','manual-apply','solve','solve-parallel','formula-solve','formula-parallel','huge-shuffle','huge-paint','huge-paint-block','huge-apply-text','huge-clear','huge-mask-empty','huge-manual-apply','huge-solve','huge-solve-parallel','poly-shuffle','poly-solve','poly-formula']);
-  function guard(event){const target=event.target.closest?.('button,canvas,select');if(!target||target.disabled||locked())return;const mutation=event.type==='click'&&(mutations.has(target.id)||target.matches('#net button[data-cell],#huge-grid button[data-row],[data-route-change]'))||event.type==='change'&&target.matches('#centers select');if(!mutation)return;try{beforeLeave();}catch(error){event.preventDefault();event.stopImmediatePropagation();if(target.matches('#centers select')){const active=current(),i=[...document.querySelectorAll('#centers select')].indexOf(target);target.value=active.snapshot.centers[i];}note(error.message,true);}}
+  function guard(event){if(!autoEnabled())return;const target=event.target.closest?.('button,canvas,select');if(!target||target.disabled||locked())return;const mutation=event.type==='click'&&(mutations.has(target.id)||target.matches('#net button[data-cell],#huge-grid button[data-row],[data-route-change]'))||event.type==='change'&&target.matches('#centers select');if(!mutation)return;try{beforeLeave();}catch(error){event.preventDefault();event.stopImmediatePropagation();if(target.matches('#centers select')){const active=current(),i=[...document.querySelectorAll('#centers select')].indexOf(target);target.value=active.snapshot.centers[i];}note(error.message,true);}}
   document.addEventListener('click',guard,true);document.addEventListener('change',guard,true);
   try{const loaded=sessionStorage.getItem('cube-route-loaded');if(loaded){sessionStorage.removeItem('cube-route-loaded');note('已载入 '+loaded+'，可用原来的上一步、下一步、运行和重置继续。');root.scrollTo(0,0);}}catch{}
 })(typeof window!=='undefined'?window:globalThis);

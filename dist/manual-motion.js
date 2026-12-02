@@ -85,7 +85,7 @@
     }
     speed(){const value=Number(this.$(this.a.huge?'speed':'run-speed')?.value);return Number.isFinite(value)&&value>=.5&&value<=120?value:4;}
     hasPlayback(){return this.records.length>0&&!this.a.hasPlan();}
-    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-count').textContent='移动与回放位置自动保存；离开或替换原路线前，自动存入下方路线库。';
+    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-count').textContent='当前魔方与回放位置自动保存；路线库是否自动新增由下方开关控制。';
       if(this.hasPlayback()){
         this.previous.disabled=locked||!this.cursor;this.next.disabled=locked||this.cursor===this.records.length;this.previous.textContent='上一步';this.next.textContent='下一步';
         this.runButton.textContent=this.playing?'暂停':'运行';this.runButton.disabled=this.resetting||!this.playing&&(locked||this.cursor===this.records.length);this.resetButton.disabled=this.resetting||!this.cursor&&!this.working;

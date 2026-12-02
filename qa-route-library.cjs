@@ -3,7 +3,7 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
 (async()=>{
  process.env.CUBE_PORT='4341';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4341');page.on('dialog',d=>d.accept());
+  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4341');await page.locator('#route-auto-save').check();page.on('dialog',d=>d.accept());
   const read=key=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),library=async()=>(await read('cube-route-library-v1'))?.entries||[];
   async function loadRoute(id){const loaded=page.waitForEvent('load');await page.locator('[data-route-load="'+id+'"]').click();await loaded;await page.waitForFunction(()=>window.SpecialPuzzleApp);}
   async function front(prefix=''){await page.locator('[data-camera="前"]').nth(prefix?1:0).click();}
