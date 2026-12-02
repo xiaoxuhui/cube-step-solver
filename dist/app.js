@@ -143,7 +143,7 @@
     $('solver-scope').textContent=model.classic||model.pocket?'二阶、三阶支持任意合法填色求解。':'此尺寸使用置换搜索和化简求解；复杂随机状态会使用打乱记录构造可验证的解。复杂自填状态可能超出搜索范围。';
     $('preview-hint').textContent=isLarge()?'拖动查看各面 · 按真实格数绘制，缩小时平滑显示':'拖动查看各面 · 滚轮缩放';
     document.querySelector('.orientation').textContent=isLarge()?'大尺寸按单面填写。先选一个面，行从上向下、列从左向右；可缩放、滚动，或按行列精确填色。':'展开方向：前面居中，上、下分别在前面的上方和下方；背面在右面右侧。按展开图方向填写。';
-    $('paint-hint').textContent='先选颜色，再点方格，也可以输入颜色。'+(model.fixedCenters?'奇数阶每面仅正中心固定，其他格子均可填写；可在目标配色中调整中心颜色。':'偶数阶没有固定正中心，中心区域均可填写。')+'黑色表示忽略。';renderManual();readFace();formulaPanel?.bind(window.CubeNormalFormulaAdapter);
+    $('paint-hint').textContent='先选颜色，再点方格，也可以输入颜色。'+(model.fixedCenters?'奇数阶正中心的位置固定，但颜色仍可重新填写；目标配色单独设置。':'偶数阶没有固定正中心，所有格子均可填写。')+'黑色表示忽略。';renderManual();readFace();formulaPanel?.bind(window.CubeNormalFormulaAdapter);
   }
   function readFace(){
     const face=$('input-face').value,[rows,cols]=model.shapes[face],offset=model.offsets[face];
@@ -177,7 +177,7 @@
   $('manual-axis').onchange=renderManual;
   function ensureWorker(){
     if(worker)return;
-    worker=new Worker('solver-worker.js?v=formula-stop1');worker.onmessage=({data})=>{
+    worker=new Worker('solver-worker.js?v=editable-centers1');worker.onmessage=({data})=>{
       if(data.id!==job)return;if(data.kind==='progress'){status(data.message);return;}if(data.kind==='error'){workerError(data.message);return;}
       if(data.kind==='scramble'){
         fromPattern(data.state);history=data.moves;scrambleCount=data.moves.length;finishSolve();renderAll();status(`本次随机打乱 ${scrambleCount} 步。可以涂黑后计算还原步骤。`);return;
@@ -205,7 +205,7 @@
   };
   $('black-percent').onchange=save;
   $('all-black').onclick=()=>{stickers.fill('k');invalidate();renderAll();status('所有格子已涂黑，包含三阶中心格。黑色全部忽略，无需转动；可再填入需要还原的颜色。','success');};
-  $('clear').onclick=()=>{stickers=model.cells.map(g=>g.locked?faceColor(g.face):null);history=null;scrambleCount=null;invalidate();renderAll();status(model.fixedCenters?'已保留奇数阶正中心，其他格子已清空。':'已清空全部方格。');};
+  $('clear').onclick=()=>{stickers=model.cells.map(g=>g.locked?faceColor(g.face):null);history=null;scrambleCount=null;invalidate();renderAll();status('已清空全部方格，包含中心格；目标配色保留。');};
   $('mask-empty').onclick=()=>{stickers=stickers.map(c=>c===null?'k':c);invalidate();renderAll();status('未填格已涂黑；计算时只要求非黑色格子归位。');};
   function finishSolve(){clearTimeout(timer);timer=null;busy=false;renderPalette();renderNet();updateSteps();}
   function workerError(message){finishSolve();worker?.terminate();worker=null;status(message,'error');}

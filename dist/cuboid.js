@@ -13,7 +13,7 @@
           const x=2*c-X+1,y=Y-1-2*r,z=2*c-Z+1;
           const g={F:{p:[x,y,Z-1],n:[0,0,1],rot:''},B:{p:[-x,y,1-Z],n:[0,0,-1],rot:'rotateY(180deg)'},R:{p:[X-1,y,-z],n:[1,0,0],rot:'rotateY(90deg)'},L:{p:[1-X,y,z],n:[-1,0,0],rot:'rotateY(-90deg)'},U:{p:[x,Y-1,2*r-Z+1],n:[0,1,0],rot:'rotateX(90deg)'},D:{p:[x,1-Y,Z-1-2*r],n:[0,-1,0],rot:'rotateX(-90deg)'}}[f];
           const center=rows%2===1&&cols%2===1&&r===Math.floor(rows/2)&&c===Math.floor(cols/2);
-          this.cells.push({...g,face:f,row:r,col:c,index:r*cols+c,locked:this.fixedCenters&&center,center});
+          this.cells.push({...g,face:f,row:r,col:c,index:r*cols+c,locked:false,center});
         }
       }
       this.solved=this.cells.map(c=>c.face).join('');this.positions=new Map(this.cells.map((g,i)=>[key(g.p,g.n),i]));

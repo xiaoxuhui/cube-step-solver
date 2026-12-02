@@ -26,7 +26,7 @@
       this.turns=[];this.edits=new Map();this.masks=[];this.baseFaces=[...faces];this.compiled=null;this.revision=0;
     }
     square(axis){const a=axes.indexOf(axis);return a>=0&&this.dims[(a+1)%3]===this.dims[(a+2)%3];}
-    isLocked(face,row,col){const shape=this.shapes[face];return this.fixedCenters&&shape&&row===Math.floor(shape[0]/2)&&col===Math.floor(shape[1]/2);}
+    isLocked(face,row,col){return false;}
     normalize(move){
       const a=axes.indexOf(move?.axis);if(a<0||!Number.isSafeInteger(move.layer)||move.layer<0||move.layer>=this.dims[a]||![-2,-1,1,2].includes(move.turns))throw Error('转动轴、层号或角度无效。');
       if(Math.abs(move.turns)!==2&&!this.square(move.axis))throw Error('这个轴的截面不是正方形，只能转动 180°。');
@@ -98,7 +98,7 @@
     }
     maskEmpty(){this.baseFaces=this.baseFaces.map(c=>c==='?'?'*':c);for(const edit of this.edits.values())if(edit.color==='?')edit.color='*';this.revision++;}
     fillBlack(){this.baseFaces=faces.map(()=>'*');this.edits.clear();this.masks=[];this.revision++;}
-    reset(clear=false){this.turns=[];this.edits.clear();this.masks=[];this.baseFaces=faces.map(f=>clear?'?':f);if(clear&&this.fixedCenters)for(const face of faces){const [rows,cols]=this.shapes[face],row=Math.floor(rows/2),col=Math.floor(cols/2);this.edits.set(`${face}:${row}:${col}`,{face,row,col,color:face,maskCount:0});}this.compiled=null;this.revision++;}
+    reset(clear=false){this.turns=[];this.edits.clear();this.masks=[];this.baseFaces=faces.map(f=>clear?'?':f);this.compiled=null;this.revision++;}
     randomLength(random=Math.random){const n=Math.max(...this.dims),lo=Math.min(5000,Math.max(12,n*6)),hi=Math.min(10000,Math.max(24,n*12));return lo+Math.floor(random()*(hi-lo+1));}
     scramble(length=this.randomLength(),random=Math.random){
       if(!Number.isInteger(length)||length<0||length>10000)throw Error('打乱记录需为 0–10000 步。');
