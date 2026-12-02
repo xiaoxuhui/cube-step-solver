@@ -10,7 +10,7 @@
     if(a<0||!Number.isInteger(move.layer)||move.layer<0||move.layer>=dims[a]||![-2,-1,1,2].includes(move.turns)||Math.abs(move.turns)!==2&&dims[(a+1)%3]!==dims[(a+2)%3])throw Error('路线转动无效');
   }
   function checkJournal(journal,dims){
-    if(!journal||!Array.isArray(journal.records)||journal.records.length>10000||!Number.isInteger(journal.cursor)||journal.cursor<0||journal.cursor>journal.records.length)throw Error('路线回放位置无效');
+    if(!journal||!Array.isArray(journal.records)||journal.records.length>100000||!Number.isInteger(journal.cursor)||journal.cursor<0||journal.cursor>journal.records.length)throw Error('路线回放位置无效');
     let total=0;for(const group of journal.records){if(!Array.isArray(group)||!group.length||(total+=group.length)>100000)throw Error('路线分组无效');for(const move of group){if(typeof move!=='object'||move===null)throw Error('路线分组转动无效');checkMove(move,dims);}if(group.some(move=>move.axis!==group[0].axis))throw Error('路线并行组只能使用同一轴');if(new Set(group.map(move=>move.layer)).size!==group.length)throw Error('路线并行组含重复层');}
   }
   function checkEntry(entry){
@@ -34,9 +34,11 @@
   function validate(text){const data=JSON.parse(text);if(!data||data.version!==1||!Array.isArray(data.entries))throw Error('路线库格式无效');const ids=new Set();for(const entry of data.entries){checkEntry(entry);if(ids.has(entry.id))throw Error('路线编号重复');ids.add(entry.id);}return data;}
   function journal(entry){return entry.kind==='normal'||entry.kind==='huge'?entry.snapshot.manualJournal:entry.snapshot;}
   function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:null;return labels[entry.kind]+(dims?' · '+dims.join(' × '):'');}
-  const api={key,validate,checkEntry,journal,describe};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
+  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
+  function merge(first,second){const entries=[],ids=new Set(),seen=new Set();for(const item of [...first.entries,...second.entries]){const sig=item.kind+':'+signature(item.kind,item.snapshot);if(seen.has(sig))continue;const e=clone(item);if(ids.has(e.id))e.id=(root.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));ids.add(e.id);seen.add(sig);entries.push(e);}return {version:1,entries};}
+  const api={key,validate,checkEntry,journal,describe,signature,merge};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
   if(!root.document)return;
-  let library={version:1,entries:[]},readError=false;
+  let library={version:1,entries:[]},readError=false;const providers=new Map();
   const status=document.getElementById('route-library-status'),list=document.getElementById('route-library-list');
   const note=(text,error=false)=>{status.textContent=text;status.className='status'+(error?' error':'');};
   try{const saved=localStorage.getItem(key);if(saved)library=validate(saved);}catch{readError=true;note('路线库暂时无法读取，请先导出存档保留原数据。',true);}
@@ -44,16 +46,17 @@
   function archive(kind,snapshot){
     if(readError)throw Error('路线库无法读取，本次操作未执行；请先导出存档保留原数据。');
     const entry=checkEntry({id:root.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),createdAt:new Date().toISOString(),kind,snapshot:clone(snapshot)});
-    const signature=JSON.stringify(entry.snapshot),existing=library.entries.find(e=>e.kind===kind&&JSON.stringify(e.snapshot)===signature);
+    const sig=signature(kind,entry.snapshot),existing=library.entries.find(e=>e.kind===kind&&signature(kind,e.snapshot)===sig);
     if(existing)return existing;
     write({version:1,entries:[entry,...library.entries]});note('原来的完整路线已自动保存。');return entry;
   }
   function current(){
-    const special=localStorage.getItem('cube-puzzle-type');
-    if(special&&special!=='normal'){const v=JSON.parse(localStorage.getItem('cube-types-v1'));if(v?.puzzles?.[special])return {kind:special,snapshot:v.puzzles[special]};}
-    const kind=localStorage.getItem('cube-huge-active')==='1'?'huge':'normal',raw=localStorage.getItem(kind==='huge'?'cube-huge-v1':'cube-step-v1');if(!raw)return null;
+    const special=root.SpecialPuzzleApp?.type||localStorage.getItem('cube-puzzle-type');
+    if(special&&special!=='normal'){const live=providers.get(special)?.();if(live)return {kind:special,...live};const v=JSON.parse(localStorage.getItem('cube-types-v1'));if(v?.puzzles?.[special])return {kind:special,snapshot:v.puzzles[special]};}
+    const kind=root.HugeCubeApp?.active||localStorage.getItem('cube-huge-active')==='1'?'huge':'normal',live=providers.get(kind)?.();if(live)return {kind,...live};const raw=localStorage.getItem(kind==='huge'?'cube-huge-v1':'cube-step-v1');if(!raw)return null;
     const snapshot=JSON.parse(raw);snapshot.manualJournal??={records:[],cursor:0};return {kind,snapshot};
   }
+  function beforeLeave(){const active=current();if(!active)return null;if(!active.meaningful&&!journal(active).records.length)return null;return archive(active.kind,active.snapshot);}
   function locked(){if(root.SpecialPuzzleApp?.type!=='normal'&&root.SpecialPuzzleApp?.locked)return true;const prefix=localStorage.getItem('cube-huge-active')==='1'?'huge-':'';return root.SpecialPuzzleApp?.type==='normal'&&(document.getElementById(prefix+'draw-turn')?.disabled||document.getElementById('demo')?.disabled||root.cubeFormulaPanel?.busy||root.cubeFormulaPanel?.playing||root.cubeFormulaPanel?.animating);}
   function load(id){
     if(locked()){note('请先暂停运行，等当前转动完成后载入路线。',true);return;}
@@ -71,13 +74,16 @@
   function sequence(entry){const j=journal(entry);if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
   function render(){
     if(!list)return;document.getElementById('route-library-count').textContent=library.entries.length+' 条';list.replaceChildren();
-    if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent='还没有分叉路线。退回后再转动，会在这里保留旧路线。';list.append(p);return;}
+    if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent='还没有保存的旧路线。任何离开或替换当前路线的操作，都会先在这里保留旧路线。';list.append(p);return;}
     for(const entry of library.entries){
       const item=document.createElement('article');item.className='route-entry';item.dataset.routeId=entry.id;const title=document.createElement('h3');title.textContent=describe(entry);const j=journal(entry),summary=document.createElement('p');summary.className='hint';summary.textContent='完整路线 '+j.records.length+' 组 · 保存位置第 '+j.cursor+' 组';const time=document.createElement('p');time.className='route-time';time.textContent=new Date(entry.createdAt).toLocaleString('zh-CN',{hour12:false});
       const actions=document.createElement('div');actions.className='route-entry-actions';const open=document.createElement('button');open.className='secondary';open.dataset.routeLoad=entry.id;open.textContent='载入路线';open.onclick=()=>load(entry.id);const remove=document.createElement('button');remove.className='text-button';remove.textContent='删除';remove.onclick=()=>{if(!root.confirm('删除这条路线？请先导出存档保留备份。'))return;try{write({version:1,entries:library.entries.filter(e=>e.id!==entry.id)});note('该路线已删除，当前魔方未改变。');}catch(e){note(e.message,true);}};actions.append(open,remove);
       const details=document.createElement('details'),label=document.createElement('summary'),moves=document.createElement('p');label.textContent='查看完整步骤';moves.className='route-sequence';details.append(label,moves);details.ontoggle=()=>{if(details.open)moves.textContent=sequence(entry)||'这条路线只保存了起始状态。';};item.append(title,summary,time,actions,details);list.append(item);
     }
   }
-  Object.assign(api,{archive,load,current,render});render();
+  Object.assign(api,{archive,load,current,render,beforeLeave,register:(kind,getter)=>providers.set(kind,getter)});render();
+  const mutations=new Set(['demo','random-black','all-black','clear','mask-empty','apply-size','fill-max-size','apply-face','manual-apply','solve','solve-parallel','formula-solve','formula-parallel','huge-shuffle','huge-paint','huge-paint-block','huge-apply-text','huge-clear','huge-mask-empty','huge-manual-apply','huge-solve','huge-solve-parallel','poly-shuffle','poly-solve','poly-formula']);
+  function guard(event){const target=event.target.closest?.('button,canvas,select');if(!target||target.disabled||locked())return;const mutation=event.type==='click'&&(mutations.has(target.id)||target.matches('#net button[data-cell],#huge-grid button[data-row],[data-route-change]'))||event.type==='change'&&target.matches('#centers select');if(!mutation)return;try{beforeLeave();}catch(error){event.preventDefault();event.stopImmediatePropagation();if(target.matches('#centers select')){const active=current(),i=[...document.querySelectorAll('#centers select')].indexOf(target);target.value=active.snapshot.centers[i];}note(error.message,true);}}
+  document.addEventListener('click',guard,true);document.addEventListener('change',guard,true);
   try{const loaded=sessionStorage.getItem('cube-route-loaded');if(loaded){sessionStorage.removeItem('cube-route-loaded');note('已载入 '+loaded+'，可用原来的上一步、下一步、运行和重置继续。');root.scrollTo(0,0);}}catch{}
 })(typeof window!=='undefined'?window:globalThis);

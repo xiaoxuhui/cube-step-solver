@@ -47,6 +47,8 @@
       if(!file)return;if(file.size>16*1024*1024)throw Error('存档超过 16 MiB');
       const values=validate(await file.text(),root.Cuboid.CuboidModel,root.HugeCube.HugeCubeModel);
       if(!root.confirm('导入会替换当前魔方存档，请先导出备份。新存档会恢复所带路线库；没有路线库的旧存档会保留本机路线库。继续吗？'))return;
+      root.RouteLibrary.beforeLeave();
+      const localRoutes=localStorage.getItem('cube-route-library-v1');if(localRoutes){const incoming=values['cube-route-library-v1'];values['cube-route-library-v1']=JSON.stringify(root.RouteLibrary.merge(incoming?root.RouteLibrary.validate(incoming):{version:1,entries:[]},root.RouteLibrary.validate(localRoutes)));}
       const before=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
       const backupKey='cube-step-import-backup-'+Date.now()+'-'+Math.random().toString(36).slice(2);
       localStorage.setItem(backupKey,JSON.stringify(before));

@@ -39,7 +39,7 @@
     }
     async solve(parallel){
       if(!this.adapter||this.busy||this.playing||this.animating)return;
-      try{const adapter=this.adapter;adapter.validate();this.clear();adapter.enter();this.start=adapter.snapshot();this.parallel=parallel;this.busy=true;this.root.hidden=false;adapter.active(true);this.render();this.message('正在计算独立的公式还原阶段…');
+      try{const adapter=this.adapter;adapter.validate();RouteLibrary.beforeLeave();this.clear();adapter.enter();this.start=adapter.snapshot();this.parallel=parallel;this.busy=true;this.root.hidden=false;adapter.active(true);this.render();this.message('正在计算独立的公式还原阶段…');
         const id=++this.job;this.worker=new Worker('solver-worker.js?v=reduction2');const input=adapter.input();
         this.worker.onmessage=({data})=>{if(data.id!==this.job)return;if(data.kind==='progress'){this.message(data.message);return;}this.busy=false;this.worker?.terminate();this.worker=null;
           if(data.kind==='error'){this.start=null;this.render();this.message(data.message,true);return;}

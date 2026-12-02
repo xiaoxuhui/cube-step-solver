@@ -17,3 +17,10 @@ test('v3 carries route library without rewriting it while v1/v2 remain valid',()
  for(const [version,values] of [[1,base],[2,types],[3,all]])assert.deepEqual(backup.validate(JSON.stringify({format:'cube-step-backup',version,values}),CuboidModel,HugeCubeModel),values);
  assert.throws(()=>backup.validate(JSON.stringify({format:'cube-step-backup',version:3,values:{...all,'cube-route-library-v1':'{"version":1,"entries":[{}]}'}}),CuboidModel,HugeCubeModel));
 });
+test('route identity ignores camera and speed; import merging preserves both paths even with id collisions',()=>{
+ const same=JSON.parse(JSON.stringify(normal));same.id='other-id';same.snapshot.view={x:70,y:90};same.snapshot.speed=120;
+ assert.equal(routes.signature(normal.kind,normal.snapshot),routes.signature(same.kind,same.snapshot));
+ assert.equal(routes.merge({version:1,entries:[normal]},{version:1,entries:[same]}).entries.length,1);
+ const different=JSON.parse(JSON.stringify(normal));different.snapshot.manualJournal.cursor=0;
+ const merged=routes.merge({version:1,entries:[normal]},{version:1,entries:[different]});assert.equal(merged.entries.length,2);assert.equal(new Set(merged.entries.map(e=>e.id)).size,2);routes.validate(JSON.stringify(merged));
+});
