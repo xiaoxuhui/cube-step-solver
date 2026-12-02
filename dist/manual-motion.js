@@ -65,9 +65,10 @@
     }
     clear(){this.playing=false;this.runEpoch++;this.resetPending=false;this.records=[];this.cursor=0;this.cancelStroke();this.update();}
     serialize(){return {records:this.records,cursor:this.cursor};}
-    restore(data){this.clear();try{if(!data||!Array.isArray(data.records)||data.records.length>10000||!Number.isInteger(data.cursor)||data.cursor<0||data.cursor>data.records.length)return;const model=this.a.model();this.records=data.records.map(g=>{if(!Array.isArray(g)||g.length!==1)throw Error();return g.map(m=>model.normalize(m));});this.cursor=data.cursor;}catch{this.records=[];this.cursor=0;}this.update();}
+    restore(data){this.clear();try{if(!data||!Array.isArray(data.records)||data.records.length>10000||!Number.isInteger(data.cursor)||data.cursor<0||data.cursor>data.records.length)return;const model=this.a.model();this.records=data.records.map(g=>{if(!Array.isArray(g)||!g.length)throw Error();const moves=g.map(m=>model.normalize(m));if(moves.some(m=>m.axis!==moves[0].axis)||new Set(moves.map(m=>m.layer)).size!==moves.length)throw Error();return moves;});this.cursor=data.cursor;}catch{this.records=[];this.cursor=0;}this.update();}
+    archiveBranch(){const journal=this.a.routeJournal?.()||this.serialize();if(journal.cursor>=journal.records.length)return false;if(this.a.persist()===false)throw Error('原路线尚未保存，本次转动未执行，请先导出存档。');const key=this.a.huge?'cube-huge-v1':'cube-step-v1',snapshot=JSON.parse(root.localStorage.getItem(key));if(!snapshot||!root.RouteLibrary)throw Error('原路线无法保存，本次转动未执行。');snapshot.manualJournal=clone(journal);root.RouteLibrary.archive(this.a.huge?'huge':'normal',snapshot);return true;}
     async move(direction,newGroup,fromRun=false){if(this.working||this.a.locked()&&!fromRun)return false;try{if(direction<0&&!this.cursor||direction>0&&this.cursor===this.records.length)return false;if(!direction&&this.cursor>=10000)throw Error('已记录 10000 次手动动作，请先备份再开始新记录。');
-      const group=direction<0?this.records[this.cursor-1].map(m=>({...m,turns:m.turns===2?2:-m.turns})):direction>0?clone(this.records[this.cursor]):newGroup;this.a.validate?.();if(!direction)this.a.before();this.working=true;this.pending=group;this.update();await this.a.turn(group);if(direction)this.cursor+=direction;else{this.records.splice(this.cursor);this.records.push(clone(group));this.cursor++;}this.message('移动已自动保存，可用原来的播放按钮回放。');return true;
+      const group=direction<0?this.records[this.cursor-1].map(m=>({...m,turns:m.turns===2?2:-m.turns})):direction>0?clone(this.records[this.cursor]):newGroup;this.a.validate?.();const branched=!direction&&this.archiveBranch();if(!direction)this.a.before();this.working=true;this.pending=group;this.update();await this.a.turn(group);if(direction)this.cursor+=direction;else{this.records.splice(this.cursor);this.records.push(clone(group));this.cursor++;}this.message(branched?'原来的完整路线已存入路线库；新移动已自动保存。':'移动已自动保存，可用原来的播放按钮回放。');return true;
     }catch(e){this.message(e.message);return false;}finally{this.working=false;this.pending=null;if(this.a.refresh()===false)this.message('移动已执行，但浏览器存储空间不足，未能保存。');this.update();if(this.resetPending)await this.reset();}}
     async run(){
       if(this.playing){this.playing=false;this.a.running(false);this.a.refresh();this.message('已暂停，当前转动完成后停止。');return;}
@@ -84,7 +85,7 @@
     }
     speed(){const value=Number(this.$(this.a.huge?'speed':'run-speed')?.value);return Number.isFinite(value)&&value>=.5&&value<=120?value:4;}
     hasPlayback(){return this.records.length>0&&!this.a.hasPlan();}
-    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-count').textContent='移动与回放位置自动保存';
+    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-count').textContent='移动与回放位置自动保存；退回后再转动，原路线自动存入下方路线库。';
       if(this.hasPlayback()){
         this.previous.disabled=locked||!this.cursor;this.next.disabled=locked||this.cursor===this.records.length;this.previous.textContent='上一步';this.next.textContent='下一步';
         this.runButton.textContent=this.playing?'暂停':'运行';this.runButton.disabled=this.resetting||!this.playing&&(locked||this.cursor===this.records.length);this.resetButton.disabled=this.resetting||!this.cursor&&!this.working;
