@@ -30,3 +30,6 @@ test('export cleanup removes only the exact routes backed up, preserving new or 
  const exported={version:1,entries:[normal]};assert.deepEqual(routes.removeExported({version:1,entries:[normal,newer]},exported).entries,[newer]);
  assert.deepEqual(routes.removeExported({version:1,entries:[changed,newer]},exported).entries,[changed,newer]);
 });
+test('two-layer and three-layer mirror paths stay distinct in merging and cleanup',()=>{
+ const snapshot=order=>({order,base:[],records:[{index:1,turns:1}],cursor:1,mode:'manual'}),entry=order=>({id:'mirror-'+order,createdAt:normal.createdAt,kind:'mirror',snapshot:snapshot(order)}),two=entry(2),three=entry(3);routes.checkEntry(two);routes.checkEntry(three);assert.notEqual(routes.signature('mirror',two.snapshot),routes.signature('mirror',three.snapshot));assert.match(routes.describe(two),/2 × 2 × 2/);assert.equal(routes.merge({version:1,entries:[two]},{version:1,entries:[three]}).entries.length,2);assert.deepEqual(routes.removeExported({version:1,entries:[two,three]},{version:1,entries:[two]}).entries,[three]);
+});

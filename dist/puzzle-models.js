@@ -9,7 +9,7 @@
   const titles={mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔魔方'};
   function clip(poly,n,h,positive){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=dot(a,n)-h,db=dot(b,n)-h,inside=positive?da>=-1e-9:da<=1e-9,next=positive?db>=-1e-9:db<=1e-9;if(inside)out.push(a);if(inside!==next)out.push(add(a,mul(sub(b,a),da/(da-db))));}return out.filter((p,i)=>!i||dist(p,out[i-1])>1e-8);}
   class PuzzleModel{
-    constructor(type){if(!Object.hasOwn(titles,type))throw Error('未知魔方类型');this.type=type;this.slots=[];this.moves=[];this.cache=new Map();if(type==='mirror')this.buildMirror();else if(type==='megaminx')this.buildMegaminx();else this.buildPyraminx();this.solved=this.slots.map((_,i)=>i);}
+    constructor(type,order=3){if(!Object.hasOwn(titles,type))throw Error('未知魔方类型');if(type==='mirror'&&![2,3].includes(order))throw Error('镜面魔方目前支持二阶或三阶');this.type=type;this.order=type==='mirror'?order:3;this.slots=[];this.moves=[];this.cache=new Map();if(type==='mirror')this.buildMirror();else if(type==='megaminx')this.buildMegaminx();else this.buildPyraminx();this.solved=this.slots.map((_,i)=>i);}
     slot(face,poly,normal,extra={}){const slot={face,poly,normal,center:mean(poly),...extra};this.slots.push(slot);return slot;}
     buildMegaminx(){
       const p=(1+Math.sqrt(5))/2,normals=[];
@@ -41,19 +41,19 @@
       verts.forEach((v,i)=>{const axis=unit(v);for(const tip of [false,true])this.moves.push({name:tip?names[i].toLowerCase():names[i],label:labels[i]+(tip?'小尖角':'层'),axis,angle:-Math.PI*2/3,order:3,select:s=>dot(s.center,axis)>r*(tip?5:1)/9+1e-8,vertex:i,tip});});
     }
     buildMirror(){
-      const bounds=[[-1.25,-.32,.32,.75],[-1.05,-.32,.32,.95],[-.84,-.32,.32,1.16]],normals=[[0,1,0],[1,0,0],[0,0,1],[0,-1,0],[-1,0,0],[0,0,-1]];this.normals=normals;
-      for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
-        if(!x&&!y&&!z)continue;const owner=[x,y,z],piece=this.slots.length/6;
+      const bounds=this.order===2?[[-1.25,0,.75],[-1.05,0,.95],[-.84,0,1.16]]:[[-1.25,-.32,.32,.75],[-1.05,-.32,.32,.95],[-.84,-.32,.32,1.16]],normals=[[0,1,0],[1,0,0],[0,0,1],[0,-1,0],[-1,0,0],[0,0,-1]],half=(this.order-1)/2;this.normals=normals;
+      for(let x=-half;x<=half;x++)for(let y=-half;y<=half;y++)for(let z=-half;z<=half;z++){
+        if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))<half)continue;const owner=[x,y,z],piece=this.slots.length/6;
         normals.forEach((n,f)=>{
           const a=n.findIndex(v=>v!==0),b=(a+1)%3,c=(a+2)%3,poly=[],physical=[];
           for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
             const p=[...owner];p[a]+=n[a]*.5;p[b]+=u*.5;p[c]+=v*.5;poly.push(p);
-            const actual=owner.map((o,i)=>{const lo=bounds[i][o+1],hi=bounds[i][o+2];if(i===a)return n[a]>0?hi:lo;return (i===b?u:v)>0?hi:lo;});physical.push(actual);
+            const actual=owner.map((o,i)=>{const lo=bounds[i][o+half],hi=bounds[i][o+half+1];if(i===a)return n[a]>0?hi:lo;return (i===b?u:v)>0?hi:lo;});physical.push(actual);
           }
-          this.slot(f,ordered(poly,n),n,{owner,piece,physical:ordered(physical,n),outer:owner[a]===n[a]});
+          this.slot(f,ordered(poly,n),n,{owner,piece,physical:ordered(physical,n),outer:owner[a]===n[a]*half});
         });
       }
-      const names=['U','R','F','D','L','B'];normals.forEach((n,f)=>this.moves.push({name:names[f],label:{U:'上层',R:'右层',F:'前层',D:'下层',L:'左层',B:'后层'}[names[f]],axis:n,angle:-Math.PI/2,order:4,select:s=>dot(s.owner,n)===1,face:f}));
+      const names=['U','R','F','D','L','B'];normals.forEach((n,f)=>this.moves.push({name:names[f],label:{U:'上层',R:'右层',F:'前层',D:'下层',L:'左层',B:'后层'}[names[f]],axis:n,angle:-Math.PI/2,order:4,select:s=>dot(s.owner,n)===half,face:f}));
     }
     normalize(move){if(!move||!Number.isInteger(move.index)||move.index<0||move.index>=this.moves.length||!Number.isInteger(move.turns)||move.turns===0||Math.abs(move.turns)>=this.moves[move.index].order)throw Error('异形魔方转动无效');return {index:move.index,turns:move.turns};}
     permutation(raw){const move=this.normalize(raw),key=move.index+':'+move.turns;if(this.cache.has(key))return this.cache.get(key);const spec=this.moves[move.index],permutation=this.slots.map((_,i)=>i);
@@ -71,18 +71,18 @@
     }
     isSolved(state){
       if(this.type!=='mirror')return this.slots.every((s,i)=>s.face===this.slots[state[i]].face);
-      const polys=this.polygons(state);return polys.every((p,i)=>p.poly.every(v=>this.slots[i].physical.some(w=>dist(v,w)<1e-6)));
+      const polys=this.polygons(state),points=polys.flatMap(p=>p.poly),lo=[0,1,2].map(a=>Math.min(...points.map(p=>p[a]))),hi=[0,1,2].map(a=>Math.max(...points.map(p=>p[a])));if(hi.some((v,a)=>Math.abs(v-lo[a]-2)>1e-6))return false;return polys.filter(p=>p.metal).every(p=>{const a=p.normal.findIndex(v=>Math.abs(v)>.5),coordinate=p.normal[a]>0?hi[a]:lo[a];return p.poly.every(v=>Math.abs(v[a]-coordinate)<1e-6);});
     }
     scramble(rng=Math.random){const range=this.type==='megaminx'?[40,70]:this.type==='pyraminx'?[14,26]:[20,35],count=range[0]+Math.floor(rng()*(range[1]-range[0]+1)),moves=[];let previous=-1;
       for(let i=0;i<count;i++){let index;do{index=Math.floor(rng()*this.moves.length);}while(index===previous);previous=index;moves.push({index,turns:rng()<.5?-1:1});}return moves;
     }
     restorePlan(trail){let state=this.replay(trail);if(this.isSolved(state))return [];const moves=[];for(let i=trail.length-1;i>=0;i--){const inverse=this.inverse(trail[i]);moves.push(inverse);state=this.apply(state,inverse);if(this.isSolved(state))break;}if(!this.isSolved(state))throw Error('还原记录验证失败');return moves;}
-    mirrorPattern(state){if(this.type!=='mirror')throw Error('仅镜面魔方使用三阶映射');const out=[];for(const f of ['U','R','F','D','L','B'])for(const cell of new root.Cuboid.CuboidModel().cells.filter(c=>c.face===f)){
+    mirrorPattern(state){if(this.type!=='mirror')throw Error('仅镜面魔方使用方块映射');const out=[],cube=new root.Cuboid.CuboidModel(Array(3).fill(this.order));for(const f of ['U','R','F','D','L','B'])for(const cell of cube.cells.filter(c=>c.face===f)){
       const i=this.slots.findIndex(s=>s.outer&&dist(s.owner,mul(cell.p,.5))<1e-7&&dist(s.normal,cell.n)<1e-7);out.push('URFDLB'[this.slots[state[i]].face]);}return out.join('');}
-    cubeMove(move){const axis=['X','Y','Z'].indexOf(move.axis),sign=move.layer===2?1:-1,n=[0,0,0];n[axis]=sign;const index=this.moves.findIndex(s=>dist(s.axis,n)<1e-7);if(move.layer===1)throw Error('镜面公式含中层动作，无法转为外层记号');return {index,turns:move.turns*sign};}
+    cubeMove(move){const axis=['X','Y','Z'].indexOf(move.axis),sign=move.layer===this.order-1?1:-1,n=[0,0,0];n[axis]=sign;const index=this.moves.findIndex(s=>dist(s.axis,n)<1e-7);if(move.layer!==0&&move.layer!==this.order-1)throw Error('镜面公式含中层动作，无法转为外层记号');return {index,turns:move.turns*sign};}
   }
-  function validateStore(text){const data=JSON.parse(text);if(!data||data.version!==1||!data.puzzles||typeof data.puzzles!=='object'||Array.isArray(data.puzzles)||Object.keys(data.puzzles).some(k=>!Object.hasOwn(titles,k)))throw Error('类型存档格式无效');for(const [type,v] of Object.entries(data.puzzles)){
-    const model=new PuzzleModel(type);if(!v||!Array.isArray(v.base)||!Array.isArray(v.records)||v.base.length>10000||v.records.length>10000||!Number.isInteger(v.cursor)||v.cursor<0||v.cursor>v.records.length)throw Error('类型回放记录无效');for(const move of [...v.base,...v.records])model.normalize(move);
+  function validateStore(text){const data=JSON.parse(text);if(!data||data.version!==1||!data.puzzles||typeof data.puzzles!=='object'||Array.isArray(data.puzzles)||Object.keys(data.puzzles).some(k=>!Object.hasOwn(titles,k)))throw Error('类型存档格式无效');const snapshots=Object.entries(data.puzzles);if(data.mirrorOrders!==undefined){if(!data.mirrorOrders||typeof data.mirrorOrders!=='object'||Array.isArray(data.mirrorOrders)||Object.keys(data.mirrorOrders).some(k=>!['2','3'].includes(k)))throw Error('镜面阶数存档无效');for(const [order,v]of Object.entries(data.mirrorOrders)){if((v?.order??3)!==Number(order))throw Error('镜面存档阶数不一致');snapshots.push(['mirror',v]);}}for(const [type,v] of snapshots){
+    const model=new PuzzleModel(type,v?.order??3);if(!v||!Array.isArray(v.base)||!Array.isArray(v.records)||v.base.length>10000||v.records.length>10000||!Number.isInteger(v.cursor)||v.cursor<0||v.cursor>v.records.length)throw Error('类型回放记录无效');for(const move of [...v.base,...v.records])model.normalize(move);
     if(v.mode!==undefined&&!['manual','restore','formula'].includes(v.mode))throw Error('类型回放模式无效');if(v.view&&(![v.view.x,v.view.y,v.view.roll,v.view.scale].every(Number.isFinite)||v.view.scale<.5||v.view.scale>1.5))throw Error('类型视角无效');
     if(v.prefs&&(!Number.isFinite(v.prefs.speed)||v.prefs.speed<.5||v.prefs.speed>120||typeof v.prefs.animation!=='boolean'||v.prefs.arrows!==undefined&&typeof v.prefs.arrows!=='boolean'))throw Error('类型运行参数无效');
   }return data;}

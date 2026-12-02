@@ -33,8 +33,8 @@
   }
   function validate(text){const data=JSON.parse(text);if(!data||data.version!==1||!Array.isArray(data.entries))throw Error('路线库格式无效');const ids=new Set();for(const entry of data.entries){checkEntry(entry);if(ids.has(entry.id))throw Error('路线编号重复');ids.add(entry.id);}return data;}
   function journal(entry){return entry.kind==='normal'||entry.kind==='huge'?entry.snapshot.manualJournal:entry.snapshot;}
-  function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:null;return labels[entry.kind]+(dims?' · '+dims.join(' × '):'');}
-  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
+  function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:entry.kind==='mirror'?Array(3).fill(entry.snapshot.order??3):null;return labels[entry.kind]+(dims?' · '+dims.join(' × '):'');}
+  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{...(kind==='mirror'?{order:v.order??3}:{}),base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
   function merge(first,second){const entries=[],ids=new Set(),seen=new Set();for(const item of [...first.entries,...second.entries]){const sig=item.kind+':'+signature(item.kind,item.snapshot);if(seen.has(sig))continue;const e=clone(item);if(ids.has(e.id))e.id=(root.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));ids.add(e.id);seen.add(sig);entries.push(e);}return {version:1,entries};}
   function removeExported(current,exported){const saved=new Set(exported.entries.map(e=>e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)));return {version:1,entries:current.entries.filter(e=>!saved.has(e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)))};}
   const api={key,validate,checkEntry,journal,describe,signature,merge,removeExported};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
@@ -72,7 +72,7 @@
       try{sessionStorage.setItem('cube-route-loaded',describe(route));}catch{}location.reload();
     }catch(error){if(before)for(const [k,v] of Object.entries(before)){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}note(error.message||'载入失败，当前路线未更改。',true);}
   }
-  function sequence(entry){const j=journal(entry);if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
+  function sequence(entry){const j=journal(entry);if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
   function render(){
     if(!list)return;document.getElementById('route-library-count').textContent=library.entries.length+' 条';list.replaceChildren();
     if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent='还没有保存的旧路线。任何离开或替换当前路线的操作，都会先在这里保留旧路线。';list.append(p);return;}

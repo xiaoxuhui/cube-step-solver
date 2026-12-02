@@ -27,3 +27,15 @@ test('v2 preserves all four puzzle types and accepts legacy saves without rewrit
  assert.deepEqual(validate(JSON.stringify({format:'cube-step-backup',version:2,values:v2}),CuboidModel,HugeCubeModel),v2);
  for(const broken of [{...store,puzzles:{fake:{}}},{...store,puzzles:{mirror:{base:[],records:[],cursor:1}}},{...store,puzzles:{pyraminx:{base:[{index:9,turns:1}],records:[],cursor:0}}}])assert.throws(()=>validateStore(JSON.stringify(broken)));
 });
+test('two-layer mirror has eight asymmetric corner blocks and its moves match the independent 2x2 model',()=>{
+ const m=new PuzzleModel('mirror',2),cube=new CuboidModel([2,2,2]);assert.equal(m.slots.length,48);assert.equal(new Set(m.slots.map(s=>s.piece)).size,8);for(let f=0;f<6;f++)assert.equal(m.slots.filter(s=>s.outer&&s.face===f).length,4);
+ let s=m.solved,text=cube.solved;for(const token of ['R','U',"F'",'L','D2',"B'"]){const move=cube.normalize(token);s=m.apply(s,m.cubeMove(move));text=cube.apply(text,move);assert.equal(m.mirrorPattern(s),text);}assert(!m.isSolved(s));
+ for(let index=0;index<6;index++){let p=m.solved;for(let k=0;k<4;k++)p=m.apply(p,{index,turns:1});assert.deepEqual(p,m.solved);}
+ const F=require('./dist/formula-solver.js'),result=F.solveExplicit(cube,text,null);assert.match(result.method,/面先法/);for(const stage of result.stages)for(const action of stage.actions)for(const move of action.moves)s=m.apply(s,m.cubeMove(move));assert(m.isSolved(s));
+});
+test('two-layer mirror recognizes a solved cube in all 24 whole-puzzle orientations',()=>{
+ const m=new PuzzleModel('mirror',2),c=new CuboidModel([2,2,2]),groups=[['R',"L'"],['U',"D'"],['F',"B'"]].map(g=>g.map(t=>m.cubeMove(c.normalize(t)))),queue=[m.solved],seen=new Set([m.solved.join(',')]);for(let i=0;i<queue.length;i++)for(const g of groups){let s=queue[i];for(const move of g)s=m.apply(s,move);const key=s.join(',');if(!seen.has(key)){seen.add(key);queue.push(s);}}assert.equal(queue.length,24);for(const state of queue)assert(m.isSolved(state));
+});
+test('mirror order banks are validated independently and old three-layer saves remain accepted',()=>{
+ const snapshot=order=>({order,base:[],records:[{index:1,turns:1}],cursor:1,mode:'manual'}),data={version:1,puzzles:{mirror:snapshot(2)},mirrorOrders:{2:snapshot(2),3:snapshot(3)}};assert.deepEqual(validateStore(JSON.stringify(data)),data);const legacy={version:1,puzzles:{mirror:{base:[],records:[],cursor:0}}};assert.deepEqual(validateStore(JSON.stringify(legacy)),legacy);for(const bad of [0,1,4,2.5])assert.throws(()=>new PuzzleModel('mirror',bad));data.mirrorOrders[2].order=3;assert.throws(()=>validateStore(JSON.stringify(data)));
+});
