@@ -33,10 +33,15 @@
     if(data.version===3&&data.values['cube-route-library-v1']!==null){const routes=typeof module!=='undefined'?require('./route-library.js'):root.RouteLibrary;routes.validate(data.values['cube-route-library-v1']);}
     return data.values;
   }
-  const api={keys,validate};if(typeof module!=='undefined')module.exports=api;
+  let exportSerial=0;
+  function makeFilename(now=new Date()){
+    const pad=(value,length=2)=>String(value).padStart(length,'0'),date=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate()),time=pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'-'+pad(now.getMilliseconds(),3),serial=(++exportSerial).toString(36).padStart(3,'0'),random=root.crypto?.randomUUID?.().replaceAll('-','').slice(0,12)||Math.random().toString(36).slice(2,14).padEnd(12,'0');
+    return '魔方存档-'+date+'-'+time+'-'+random+'-'+serial+'.json';
+  }
+  const api={keys,validate,makeFilename};if(typeof module!=='undefined')module.exports=api;
   if(!root.document)return;
   const status=root.document.getElementById('backup-status');
-  function collect(){const values=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),active=root.RouteLibrary.current();if(active){values['cube-puzzle-type']=active.kind==='normal'||active.kind==='huge'?'normal':active.kind;if(active.kind==='normal'||active.kind==='huge')values['cube-huge-active']=active.kind==='huge'?'1':null;if(active.kind==='normal'||active.kind==='huge')values[active.kind==='normal'?'cube-step-v1':'cube-huge-v1']=JSON.stringify(active.snapshot);else{const store=values['cube-types-v1']?JSON.parse(values['cube-types-v1']):{version:1,puzzles:{}};store.puzzles[active.kind]=active.snapshot;if(active.kind==='mirror'){store.mirrorOrders??={};store.mirrorOrders[active.snapshot.order??3]=active.snapshot;}values['cube-types-v1']=JSON.stringify(store);}}return {values,text:JSON.stringify({format:'cube-step-backup',version:3,values},null,2),name:'cube-step-backup.json'};}
+  function collect(name=makeFilename()){const values=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),active=root.RouteLibrary.current();if(active){values['cube-puzzle-type']=active.kind==='normal'||active.kind==='huge'?'normal':active.kind;if(active.kind==='normal'||active.kind==='huge')values['cube-huge-active']=active.kind==='huge'?'1':null;if(active.kind==='normal'||active.kind==='huge')values[active.kind==='normal'?'cube-step-v1':'cube-huge-v1']=JSON.stringify(active.snapshot);else{const store=values['cube-types-v1']?JSON.parse(values['cube-types-v1']):{version:1,puzzles:{}};store.puzzles[active.kind]=active.snapshot;if(active.kind==='mirror'){store.mirrorOrders??={};store.mirrorOrders[active.snapshot.order??3]=active.snapshot;}values['cube-types-v1']=JSON.stringify(store);}}return {values,text:JSON.stringify({format:'cube-step-backup',version:3,values},null,2),name};}
   function download(bundle){if(typeof GameHubBridge!=='undefined'){if(!GameHubBridge.saveFile(bundle.name,bundle.text))throw Error('大厅未受理导出，请重试。');return;}const url=URL.createObjectURL(new Blob([bundle.text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=bundle.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
   root.document.getElementById('backup-export').addEventListener('click',()=>{
     try {download(collect());status.textContent='已开始导出存档，路线库保留。';
@@ -46,13 +51,13 @@
   function clearMessage(text,error=false){routeStatus.textContent=text;routeStatus.className='status'+(error?' error':'');}
   function setBusy(on){busy=on;exportClear.disabled=on;verify.disabled=on;exportClear.textContent=on?'正在保存…':'导出并清空路线库';}
   function clearSaved(bundle){const result=root.RouteLibrary.clearExported(bundle.values['cube-route-library-v1']);clearMessage('存档已保存，已清空 '+result.removed+' 条旧路线。'+(result.remaining?'保存期间新增的 '+result.remaining+' 条路线已保留。':'')+'当前魔方和移动记录保留。');pending=null;verify.hidden=true;}
-  function requestVerifiedDownload(){const bundle=collect();download(bundle);pending=bundle;verify.hidden=false;clearMessage('已请求导出。请选择刚保存的文件，核对成功后自动清空已导出的路线。');}
+  function requestVerifiedDownload(name){const bundle=collect(name);download(bundle);pending=bundle;verify.hidden=false;clearMessage('已请求导出。请选择刚保存的文件，核对成功后自动清空已导出的路线。');}
   exportClear.addEventListener('click',async()=>{
     if(busy)return;setBusy(true);pending=null;verify.hidden=true;let saved=false,writable;
     try{
-      if(typeof root.showSaveFilePicker!=='function'){requestVerifiedDownload();return;}
-      let handle;try{handle=await root.showSaveFilePicker({suggestedName:'cube-step-backup.json',types:[{description:'魔方完整存档',accept:{'application/json':['.json']}}]});}catch(error){if(error.name==='SecurityError'){requestVerifiedDownload();return;}throw error;}
-      const bundle=collect();writable=await handle.createWritable();await writable.write(bundle.text);await writable.close();writable=null;
+      const name=makeFilename();if(typeof root.showSaveFilePicker!=='function'){requestVerifiedDownload(name);return;}
+      let handle;try{handle=await root.showSaveFilePicker({suggestedName:name,types:[{description:'魔方完整存档',accept:{'application/json':['.json']}}]});}catch(error){if(error.name==='SecurityError'){requestVerifiedDownload(name);return;}throw error;}
+      const bundle=collect(name);writable=await handle.createWritable();await writable.write(bundle.text);await writable.close();writable=null;
       const file=await handle.getFile();if(await file.text()!==bundle.text)throw Error('保存后的文件核对失败，路线库已保留。');saved=true;clearSaved(bundle);
     }catch(error){try{await writable?.abort();}catch{}clearMessage(error.name==='AbortError'?'已取消保存，路线库保留。':saved?'存档已保存，但未能清空路线库：'+error.message:'保存未完成，路线库保留。'+(error.message||''),error.name!=='AbortError');}finally{setBusy(false);}
   });
