@@ -20,7 +20,7 @@
     }
     place(ui){if(!ui)return;ui.actions.append(...this.formulaButtons);ui.actions.after(this.launcher);ui.body.after(this.root);this.root.hidden=true;ui.body.hidden=false;if(this.nativeSettings)this.nativeSettings.hidden=false;const bottom=ui.body.closest('.panel')?.querySelector('.view-settings');this.nativeSettings=bottom?.querySelector('.playback-settings');if(this.nativeSettings)this.nativeSettings.after(this.settings);else (bottom||this.root).append(this.settings);}
     clear(){this.job++;this.worker?.terminate();this.worker=null;this.result=null;this.steps=[];this.cursor=0;this.start=null;this.busy=this.playing=this.animating=false;this.resetPending=false;this.epoch++;this.root.hidden=true;this.$('playback').hidden=true;this.$('stages').replaceChildren();this.adapter?.lock(false);this.adapter?.active(false);this.render();}
-    summary(){return this.result?{hasPlan:true,cursor:this.cursor,total:this.steps.length,parallel:this.parallel,label:this.steps[this.cursor]?.label||'公式还原完成'}:null;}
+    summary(){return this.result?{hasPlan:true,cursor:this.cursor,total:this.steps.length,parallel:this.parallel,label:this.steps[this.cursor]?.label||(this.adapter.isSolved?.()?'公式还原完成':'公式步骤已执行完')}:null;}
     stopIfSolved(){
       if(!this.result||!this.adapter.isSolved?.())return false;
       if(this.cursor<this.steps.length){this.steps=this.steps.slice(0,this.cursor);for(const detail of [...this.$('stages').children]){const stage=Number(detail.dataset.stage),executed=this.steps.filter(step=>step.stageIndex===stage);if(!executed.length){detail.remove();continue;}detail.querySelector('p').textContent=executed.flatMap(step=>step.tokens).join(' ');detail.querySelector('summary').textContent=this.result.stages[stage].label+` · ${executed.length} ${this.parallel?'组':'步'}（目标已完成）`;}}
@@ -28,11 +28,11 @@
     }
     render(){
       this.settings.hidden=this.root.hidden||!this.result;if(this.nativeSettings)this.nativeSettings.hidden=!this.root.hidden;
-      const locked=this.busy||this.animating||this.playing,complete=this.result&&this.cursor===this.steps.length,step=this.steps[this.cursor],unit=this.parallel?'组':'步';
+      const locked=this.busy||this.animating||this.playing,complete=this.result&&this.cursor===this.steps.length,goalMet=complete&&this.adapter.isSolved?.(),step=this.steps[this.cursor],unit=this.parallel?'组':'步';
       for(const id of ['solve','parallel'])this.$(id).disabled=locked||!this.adapter||!this.cubic;
-      this.$('prev').disabled=locked||!this.result||this.cursor===0;this.$('next').disabled=locked||!this.result||complete;this.$('next').textContent=complete?'公式还原完成':this.parallel?'执行下一组':'执行下一步';this.$('prev').textContent=this.parallel?'上一组':'上一步';
+      this.$('prev').disabled=locked||!this.result||this.cursor===0;this.$('next').disabled=locked||!this.result||complete;this.$('next').textContent=complete?(goalMet?'公式还原完成':'公式步骤已执行完'):this.parallel?'执行下一组':'执行下一步';this.$('prev').textContent=this.parallel?'上一组':'上一步';
       this.$('run').disabled=!this.result||complete||this.busy||this.animating&&!this.playing;this.$('run').textContent=this.playing?'暂停公式':'运行公式';this.$('reset').disabled=!this.start||this.busy;
-      this.$('phase').textContent=step?.label||(complete?'公式还原完成':'等待计算');this.$('count').textContent=`${this.cursor} / ${this.steps.length} ${unit}`;this.$('instruction').textContent=this.animating?'正在转动…':step?(step.formulaName?step.formulaName+'：'+step.formulaTokens.join(' ')+'；本步：'+step.tokens.join(' '):step.tokens.join(' ')):complete?'非黑色格子已归位。可返回上一步或重置复习。':'';this.$('speed-unit').textContent=unit+'/秒';
+      this.$('phase').textContent=step?.label||(complete?(goalMet?'公式还原完成':'公式步骤已执行完'):'等待计算');this.$('count').textContent=`${this.cursor} / ${this.steps.length} ${unit}`;this.$('instruction').textContent=this.animating?'正在转动…':step?(step.formulaName?step.formulaName+'：'+step.formulaTokens.join(' ')+'；本步：'+step.tokens.join(' '):step.tokens.join(' ')):complete?(goalMet?'非黑色格子已归位。可返回上一步或重置复习。':'忽略颜色已调整，原步骤保留；当前颜色尚未归位，可重新计算。'):'';this.$('speed-unit').textContent=unit+'/秒';
       const percent=this.result?(this.steps.length?this.cursor/this.steps.length*100:100):0;this.$('progress').style.width=percent+'%';this.root.querySelector('[role="progressbar"]').setAttribute('aria-valuenow',String(Math.round(percent)));
       for(const detail of this.$('stages').children)detail.classList.toggle('is-current',Number(detail.dataset.stage)===step?.stageIndex);
       this.adapter?.lock(locked);
@@ -54,7 +54,7 @@
       if(direction>0&&this.stopIfSolved())return;
       const next=this.steps[direction>0?this.cursor:this.cursor-1],model=this.adapter.model(),moves=direction>0?next.moves:model.inverseGroup?model.inverseGroup(next.moves):model.inverse(next.moves);
       this.animating=true;this.render();try{await this.adapter.turn(moves,{animate:this.$('animation').checked,speed:Number(this.$('speed').value)});this.cursor+=direction;}catch(error){this.playing=false;this.message(error.message,true);}finally{this.animating=false;}
-      if(this.resetPending){this.restore();return;}if(direction>0&&this.stopIfSolved())return;this.render();this.adapter.refresh();if(this.cursor===this.steps.length)this.message('公式还原完成，所有非黑色格子已归位。');
+      if(this.resetPending){this.restore();return;}if(direction>0&&this.stopIfSolved())return;this.render();this.adapter.refresh();if(this.cursor===this.steps.length)this.message(this.adapter.isSolved?.()?'公式还原完成，所有非黑色格子已归位。':'公式步骤已执行完；当前颜色尚未归位，可重新计算。');
     }
     async run(){
       if(this.playing){this.playing=false;this.epoch++;this.render();return;}if(this.animating||this.busy||!this.result||this.cursor>=this.steps.length)return;if(this.stopIfSolved())return;
@@ -63,7 +63,7 @@
         if(this.$('animation').checked){await this.step(1);due=now+interval;}
         else{const count=Math.min(12,this.steps.length-this.cursor,Math.floor((now-due)/interval)+1);try{const executed=this.adapter.apply(this.steps.slice(this.cursor,this.cursor+count).map(s=>s.moves));this.cursor+=Number.isInteger(executed)?executed:count;}catch(e){this.playing=false;this.message(e.message,true);}if(this.stopIfSolved())break;due+=count*interval;if(due<now-250)due=now-250;this.render();await new Promise(resolve=>setTimeout(resolve,0));}
       }
-      if(epoch===this.epoch){this.playing=false;this.render();this.adapter.refresh();if(this.cursor===this.steps.length)this.message('公式还原完成，所有非黑色格子已归位。');}
+      if(epoch===this.epoch){this.playing=false;this.render();this.adapter.refresh();if(this.cursor===this.steps.length)this.message(this.adapter.isSolved?.()?'公式还原完成，所有非黑色格子已归位。':'公式步骤已执行完；当前颜色尚未归位，可重新计算。');}
     }
     reset(){if(!this.start||this.busy)return;this.playing=false;this.epoch++;if(this.animating){this.resetPending=true;this.render();}else this.restore();}
     restore(){this.adapter.restore(this.start);this.cursor=0;this.resetPending=false;this.playing=false;this.epoch++;this.render();this.adapter.refresh();this.message('已恢复本次公式计算前的魔方，可再次播放。');}

@@ -9,31 +9,34 @@
   function saveData(){return {state:model.snapshot(),centers,prefs,scrambleCount,face,row,col,view,manualJournal:manualMotion?.serialize()};}
   function save(){if(!model)return;try{localStorage.setItem('cube-huge-v1',JSON.stringify(saveData()));localStorage.setItem('cube-huge-active','1');return true;}catch{note('浏览器存储空间不足。当前状态仍可使用，刷新前请先完成操作。',true);return false;}}
   function discard(keepFormula=false,keepManual=false){if(!keepManual)manualMotion?.clear();if(!keepFormula)window.cubeFormulaPanel?.clear();plan=null;start=null;cursor=0;playing=false;epoch++;}
+  function finishIgnoreEdit(){const rebase=groups=>{const copy=HugeCubeModel.restore(model.snapshot());for(let i=groups.length-1;i>=0;i--)copy.apply(copy.inverse(groups[i]));return copy.snapshot();};if(start)start=rebase(plan.slice(0,cursor));const panel=window.cubeFormulaPanel;if(panel?.result){panel.start=rebase(panel.steps.slice(0,panel.cursor).map(s=>s.moves));panel.render();}render();}
+  function paintCell(f,r,c){model.paint(f,r,c,selected,selected==='*');if(selected==='*')finishIgnoreEdit();else{discard();render();}}
   function color(code){return hex[centers[faces.indexOf(code)]]||hex[code];}
-  function colorName(code){return code==='*'?'黑（忽略）':code==='?'?'未填':paintNames[centers[faces.indexOf(code)]];}
+  function colorName(code){return code==='*'?'忽略颜色（点按恢复）':code==='?'?'未填':paintNames[centers[faces.indexOf(code)]];}
   function schedule(moves){return prefs.parallel?model.groups(moves):moves.map(m=>[m]);}
   function describe(group){if(!group?.length)return '';return group[0].axis+' 轴 · '+group.map(m=>`第 ${fmt(m.layer+1)} 层 ${m.turns===2?'180°':m.turns<0?'逆时针 90°':'顺时针 90°'}`).join('；');}
   function update(){
-    const unit=prefs.parallel?'组':'步',locked=playing||animating||formulaLocked,complete=plan&&cursor===plan.length;
+    const unit=prefs.parallel?'组':'步',locked=playing||animating||formulaLocked,complete=plan&&cursor===plan.length,goalMet=complete&&FormulaSolver.symbolicIsSolved(model);
     $('count').textContent=`${cursor} / ${plan?.length||0} ${unit}`;$('next').textContent=complete?'已完成还原':`下一${unit}`;$('prev').textContent=`上一${unit}`;
-    $('instruction').textContent=animating?'正在转动…':complete?'还原完成，非黑色格子已归位':plan?describe(plan[cursor]):'生成随机魔方或手动转动，再计算还原。';
+    $('instruction').textContent=animating?'正在转动…':complete?(goalMet?'还原完成，非黑色格子已归位':'步骤已执行完，忽略颜色已调整；可重新计算还原。'):plan?describe(plan[cursor]):'生成随机魔方或手动转动，再计算还原。';
     $('prev').disabled=!plan||!cursor||locked;$('next').disabled=!plan||complete||locked;$('run').disabled=!plan||complete||animating&&!playing;$('run').textContent=playing?'暂停':'运行';$('reset').disabled=!start;
     $('progress').style.width=(plan?(plan.length?cursor/plan.length*100:100):0)+'%';$('speed-unit').textContent=unit+'/秒';
     for(const id of ['shuffle','solve','solve-parallel','parallel','manual-apply','manual-axis','manual-layer','manual-turn','paint','paint-block','apply-text','clear','mask-empty'])$(id).disabled=locked;
     for(const id of ['demo','random-black','all-black','black-percent','apply-size','size-x','size-y','size-z'])document.getElementById(id).disabled=locked;
-    for(const b of root.querySelectorAll('.huge-palette button,.huge-local-grid button'))b.disabled=locked||b.dataset.locked==='1';
+    for(const b of root.querySelectorAll('.huge-palette button,.scene-palette button,.huge-local-grid button'))b.disabled=locked||b.dataset.locked==='1';
     manualMotion?.update();
     $('record').textContent=`按需计算 · 保存 ${fmt(model.turns.length)} 条层转动、${fmt(model.edits.size)} 个独立填色格子。`;
   }
   function palette(){
-    $('palette').replaceChildren();for(const code of [...faces,'*','?']){const button=document.createElement('button');button.className='paint';button.style.borderColor=selected===code?'#b4a0ff':'';button.setAttribute('aria-pressed',String(code===selected));button.setAttribute('aria-label',colorName(code));button.innerHTML=`<span class="paint-swatch" style="background:${color(code)}"></span><span>${colorName(code)}</span>`;button.onclick=()=>{selected=code;palette();update();};$('palette').append(button);}
+    root.dataset.ignorePaint=String(selected==='*');
+    for(const container of [$('palette'),$('scene-palette')].filter(Boolean)){container.replaceChildren();for(const code of [...faces,'*','?']){const button=document.createElement('button');button.className='paint';button.style.borderColor=selected===code?'#b4a0ff':'';button.setAttribute('aria-pressed',String(code===selected));button.setAttribute('aria-label',colorName(code));button.innerHTML=`<span class="paint-swatch" style="background:${color(code)}"></span><span>${colorName(code)}</span>`;button.onclick=()=>{selected=code;palette();update();};container.append(button);}}
   }
   function localGrid(){
     const [rows,cols]=model.shapes[face];row=Math.max(0,Math.min(rows-1,row));col=Math.max(0,Math.min(cols-1,col));
     $('row').max=rows;$('col').max=cols;$('row').value=row+1;$('col').value=col+1;
     const height=Math.min(12,rows-row),width=Math.min(12,cols-col);$('face-size').textContent=`${names[face]}面：${fmt(rows)} 行 × ${fmt(cols)} 列。当前查看第 ${fmt(row+1)}–${fmt(row+height)} 行、第 ${fmt(col+1)}–${fmt(col+width)} 列。`;
     $('grid').replaceChildren();$('grid').style.gridTemplateColumns=`repeat(${width},minmax(0,1fr))`;
-    for(let r=row;r<row+height;r++)for(let c=col;c<col+width;c++){const code=model.colorAt(face,r,c),button=document.createElement('button');button.className='sticker';button.style.background=color(code);button.dataset.row=r;button.dataset.col=c;button.dataset.locked=model.isLocked(face,r,c)?'1':'0';button.setAttribute('aria-label',`${names[face]}面第 ${r+1} 行第 ${c+1} 列，${colorName(code)}${model.isLocked(face,r,c)?'，正中心固定':''}`);button.onclick=()=>{try{model.paint(face,r,c,selected);discard();render();note('该格填色已保存。超大尺寸手动改色后，仅能在记录可验证时求解。');}catch(e){note(e.message,true);}};$('grid').append(button);}
+    for(let r=row;r<row+height;r++)for(let c=col;c<col+width;c++){const code=model.colorAt(face,r,c),button=document.createElement('button');button.className='sticker';button.style.background=color(code);button.dataset.row=r;button.dataset.col=c;button.dataset.locked=model.isLocked(face,r,c)?'1':'0';button.setAttribute('aria-label',`${names[face]}面第 ${r+1} 行第 ${c+1} 列，${colorName(code)}${model.isLocked(face,r,c)?'，正中心固定':''}`);button.onclick=()=>{try{paintCell(face,r,c);note('该格填色已保存。超大尺寸手动改色后，仅能在记录可验证时求解。');}catch(e){note(e.message,true);}};$('grid').append(button);}
     for(const b of root.querySelectorAll('[data-huge-face]'))b.setAttribute('aria-pressed',String(b.dataset.hugeFace===face));
   }
   function sample(f,r,c){if(sampleRevision!==model.revision){sampleRevision=model.revision;sampleCache.clear();}const key=`${f}:${r}:${c}`;if(!sampleCache.has(key))sampleCache.set(key,model.colorAt(f,r,c));return sampleCache.get(key);}
@@ -60,8 +63,8 @@
   function render(){localGrid();draw();palette();update();return save();}
   function manualAxis(){const axis=$('manual-axis').value,a=axes.indexOf(axis);$('manual-layer').max=model.dims[a];$('manual-layer').value=Math.min(Number($('manual-layer').value)||1,model.dims[a]);for(const option of $('manual-turn').options)option.disabled=option.value!=='2'&&!model.square(axis);if(!model.square(axis))$('manual-turn').value='2';$('manual-hint').textContent=`从${{X:'左',Y:'下',Z:'后'}[axis]}侧数层号，正对${{X:'右',Y:'上',Z:'前'}[axis]}侧观察。${model.square(axis)?'允许 90° 和 180°。':'截面不是正方形，只能转 180°。'}`;}
   function generate(){try{discard();scrambleCount=model.scramble();render();note(`本次随机打乱 ${fmt(scrambleCount)} 步。记录完整，可计算还原。整体图为抽样预览，未抽样到的层也有精确记录。`);}catch(e){note(e.message,true);}}
-  function randomBlack(){try{const field=document.getElementById('black-percent');if(field.value.trim()==='')throw Error('请输入涂黑比例。');model.black(Number(field.value));discard();render();note('已按指定概率随机涂黑。黑格随转动移动，不参与还原；超大尺寸不逐个统计实际黑格数。');}catch(e){note(e.message,true);}}
-  function allBlack(){model.fillBlack();discard();render();note('所有格子已全部涂黑，无需转动。可按行列再填入需要还原的颜色。');}
+  function randomBlack(){try{const field=document.getElementById('black-percent');if(field.value.trim()==='')throw Error('请输入涂黑比例。');model.black(Number(field.value));finishIgnoreEdit();note('已按指定概率随机涂黑。黑格随转动移动，不参与还原；超大尺寸不逐个统计实际黑格数。');}catch(e){note(e.message,true);}}
+  function allBlack(){model.fillBlack();finishIgnoreEdit();note('所有格子已全部涂黑，无需转动。可按行列再填入需要还原的颜色。');}
   function solve(parallel=false){try{manualMotion?.clear();if(parallel){prefs.parallel=true;$('parallel').checked=true;}const moves=model.solution();start=model.snapshot();plan=schedule(moves);cursor=0;update();save();note(`已用逆置换验证 ${fmt(plan.length)} ${prefs.parallel?'组':'步'}还原记录。超大尺寸使用已知记录求解，不保证任意自填颜色都能求解。`);}catch(e){note(e.message,true);}}
   async function turn(group,options={}){
     if(!group.length)return;activeGroup=group;animating=true;update();
@@ -69,7 +72,7 @@
   }
   function restore(){if(!start)return;model=HugeCubeModel.restore(start);sampleRevision=-1;cursor=0;playing=false;epoch++;resetPending=false;render();note('已恢复计算前的尺寸、填色、黑格和转动记录。');}
   async function step(direction){if(animating||!plan||direction>0&&cursor>=plan.length||direction<0&&!cursor)return;
-    try{await turn(direction>0?plan[cursor]:model.inverse(plan[cursor-1]));cursor+=direction;if(resetPending){restore();return;}render();if(cursor===plan.length)note('还原完成：所有非黑色格子已按记录归位。');}catch(e){playing=false;update();note(e.message,true);}}
+    try{await turn(direction>0?plan[cursor]:model.inverse(plan[cursor-1]));cursor+=direction;if(resetPending){restore();return;}render();if(cursor===plan.length)note(FormulaSolver.symbolicIsSolved(model)?'还原完成：所有非黑色格子已按记录归位。':'原步骤已执行完，当前颜色尚未归位；可重新计算还原。');}catch(e){playing=false;update();note(e.message,true);}}
   async function run(){
     if(playing){playing=false;epoch++;update();return;}if(animating||!plan||cursor>=plan.length)return;
     playing=true;const current=++epoch;update();let due=performance.now(),lastDraw=0;
@@ -77,7 +80,7 @@
       if(prefs.animation){await step(1);due=performance.now()+Math.max(0,interval-Math.min(650,800/prefs.speed));}
       else{const batch=Math.min(12,plan.length-cursor,Math.floor((now-due)/interval)+1);for(let i=0;i<batch;i++)model.apply(plan[cursor++]);due+=batch*interval;if(now-lastDraw>120||cursor===plan.length){render();lastDraw=now;}await new Promise(resolve=>setTimeout(resolve,0));}
     }
-    if(current===epoch){playing=false;render();if(cursor===plan.length)note('还原完成：所有非黑色格子已按记录归位。');}
+    if(current===epoch){playing=false;render();if(cursor===plan.length)note(FormulaSolver.symbolicIsSolved(model)?'还原完成：所有非黑色格子已按记录归位。':'原步骤已执行完，当前颜色尚未归位；可重新计算还原。');}
   }
   async function rewindManual(groups){const restored=HugeCubeModel.restore(model.snapshot());for(let i=0;i<groups.length;i++){restored.apply(groups[i]);if(i%25===24)await new Promise(resolve=>setTimeout(resolve,0));}model=restored;sampleRevision=-1;}
   function mount(){
@@ -93,13 +96,13 @@
     $('manual-axis').onchange=manualAxis;$('manual-apply').onclick=async()=>{try{const m=model.normalize({axis:$('manual-axis').value,layer:HugeCube.quantity($('manual-layer').value)-1,turns:Number($('manual-turn').value)});discard();await turn([m]);render();note('该层已转动，记录已保存，可重新计算还原。');}catch(e){note(e.message,true);update();}};
     const locate=()=>{const r=HugeCube.quantity($('row').value)-1,c=HugeCube.quantity($('col').value)-1;model.checkCell(face,r,c);row=r;col=c;};
     $('locate').onclick=()=>{try{locate();localGrid();update();save();}catch(e){note(e.message,true);}};
-    $('paint').onclick=()=>{try{locate();model.paint(face,row,col,selected);discard();render();}catch(e){note(e.message,true);}};
-    const paintBlock=text=>{locate();const [rows,cols]=model.shapes[face],height=Math.min(12,rows-row),width=Math.min(12,cols-col),entered=text?ColorInput.parseFace($('text').value,height*width):null;const changes=[];for(let r=0;r<height;r++)for(let c=0;c<width;c++){const actual=entered?.[r*width+c],code=text?(actual===null?'?':actual==='k'?'*':faces[centers.indexOf(actual)]):selected;if(model.isLocked(face,row+r,col+c)){if(text&&code!==model.colorAt(face,row+r,col+c))throw Error('奇数阶正中心固定，请保留当前中心颜色。');continue;}changes.push([row+r,col+c,code]);}for(const [r,c,code]of changes)model.paint(face,r,c,code);discard();render();note(`已应用 ${changes.length} 个局部格子，中心格同样可以重新填写。`);};
+    $('paint').onclick=()=>{try{locate();paintCell(face,row,col);}catch(e){note(e.message,true);}};
+    const paintBlock=text=>{locate();const [rows,cols]=model.shapes[face],height=Math.min(12,rows-row),width=Math.min(12,cols-col),entered=text?ColorInput.parseFace($('text').value,height*width):null;const changes=[];for(let r=0;r<height;r++)for(let c=0;c<width;c++){const actual=entered?.[r*width+c],code=text?(actual===null?'?':actual==='k'?'*':faces[centers.indexOf(actual)]):selected;if(model.isLocked(face,row+r,col+c)){if(text&&code!==model.colorAt(face,row+r,col+c))throw Error('奇数阶正中心固定，请保留当前中心颜色。');continue;}changes.push([row+r,col+c,code]);}for(const [r,c,code]of changes)model.paint(face,r,c,code,!text&&code==='*');if(!text&&selected==='*')finishIgnoreEdit();else{discard();render();}note(`已应用 ${changes.length} 个局部格子，中心格同样可以重新填写。`);};
     $('paint-block').onclick=()=>{try{paintBlock(false);}catch(e){note(e.message,true);}};$('apply-text').onclick=()=>{try{paintBlock(true);}catch(e){note(e.message,true);}};
-    $('clear').onclick=()=>{discard();model.reset(true);scrambleCount=null;render();note('已清空。超大尺寸复杂自填状态不保证能求解。');};$('mask-empty').onclick=()=>{model.maskEmpty();discard();render();note('所有未填格已设为黑色忽略。');};
+    $('clear').onclick=()=>{discard();model.reset(true);scrambleCount=null;render();note('已清空。超大尺寸复杂自填状态不保证能求解。');};$('mask-empty').onclick=()=>{model.maskEmpty();finishIgnoreEdit();note('所有未填格已设为黑色忽略。');};
     for(const b of root.querySelectorAll('[data-huge-face]'))b.onclick=()=>{face=b.dataset.hugeFace;row=col=0;localGrid();update();save();};
     let pointer=null;$('canvas').onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY};$('canvas').setPointerCapture(e.pointerId);};$('canvas').onpointermove=e=>{if(pointer){view=ManualMotion.rotateView(ManualMotion.rotateView(view,'Y',(e.clientX-pointer.x)*.5),'X',-(e.clientY-pointer.y)*.5);pointer={x:e.clientX,y:e.clientY};if(!animating)draw();}};$('canvas').onpointerup=$('canvas').onpointercancel=()=>{pointer=null;save();};
-    manualMotion=new ManualMotion({prefix:'huge-',anchor:$('instruction'),huge:true,scene:$('canvas'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);draw();},hasPlan:()=>plan!==null||!!window.cubeFormulaPanel?.result,followRoute:()=>plan?step(1):window.cubeFormulaPanel.step(1),routeJournal:()=>plan?{records:plan,cursor}:window.cubeFormulaPanel?.result?{records:window.cubeFormulaPanel.steps.map(s=>s.moves),cursor:window.cubeFormulaPanel.cursor}:manualMotion.serialize(),speed:()=>prefs.speed,running:on=>{playing=on;epoch++;},rewind:rewindManual,locked:()=>animating||playing||formulaLocked,before:()=>discard(false,true),turn,refresh:render,persist:save,upcoming:()=>activeGroup||(window.cubeFormulaPanel?.result?window.cubeFormulaPanel.steps[window.cubeFormulaPanel.cursor]?.moves:plan?.[cursor])});
+    manualMotion=new ManualMotion({prefix:'huge-',anchor:$('instruction'),huge:true,scene:$('canvas'),paint:cell=>{if(selected!=='*')RouteLibrary.beforeLeave();paintCell(cell.face,cell.row,cell.col);},model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);draw();},hasPlan:()=>plan!==null||!!window.cubeFormulaPanel?.result,followRoute:()=>plan?step(1):window.cubeFormulaPanel.step(1),routeJournal:()=>plan?{records:plan,cursor}:window.cubeFormulaPanel?.result?{records:window.cubeFormulaPanel.steps.map(s=>s.moves),cursor:window.cubeFormulaPanel.cursor}:manualMotion.serialize(),speed:()=>prefs.speed,running:on=>{playing=on;epoch++;},rewind:rewindManual,locked:()=>animating||playing||formulaLocked,before:()=>discard(false,true),turn,refresh:render,persist:save,upcoming:()=>activeGroup||(window.cubeFormulaPanel?.result?window.cubeFormulaPanel.steps[window.cubeFormulaPanel.cursor]?.moves:plan?.[cursor])});
     window.addEventListener('resize',()=>{if(model&&!root.hidden&&!animating)draw();});
     for(const id of ['demo','random-black','all-black'])document.getElementById(id).addEventListener('click',e=>{if(!model)return;e.stopImmediatePropagation();e.preventDefault();if(!animating&&!playing)({'demo':generate,'random-black':randomBlack,'all-black':allBlack}[id])();},true);
   }
@@ -114,7 +117,7 @@
     $('parallel').checked=prefs.parallel;$('animation').checked=prefs.animation;$('speed').value=prefs.speed;manualAxis();render();note('超大尺寸已应用。'+(model.fixedCenters?'奇数阶正中心位置固定，填色不锁定。':'偶数阶中心区域不锁定。')+'可生成随机魔方或按行列定位格子。');
     window.cubeFormulaPanel?.bind({ui:{actions:$('solve').closest('.solve-actions'),body:$('playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(playing||animating)throw Error('请先暂停当前运行。');},input:()=>({symbolicState:model.snapshot(),dimensions:model.dims}),snapshot:()=>model.snapshot(),restore:data=>{model=HugeCubeModel.restore(data);sampleRevision=-1;},enter:()=>discard(true),active:on=>{manualMotion?.place(on?document.getElementById('formula-panel').querySelector('.step-top'):undefined);$('playback').hidden=on;$('status').hidden=on;document.getElementById('formula-status').hidden=!on;},lock:on=>{formulaLocked=on;if(model)update();},refresh:render,turn,isSolved:()=>FormulaSolver.symbolicIsSolved(model),apply:groups=>{let executed=0;for(const group of groups){if(FormulaSolver.symbolicIsSolved(model))break;model.apply(group);executed++;}render();return executed;},speed:()=>prefs.speed,animation:()=>prefs.animation});
   }
-  function close(){if(!model)return;manualMotion?.setActive(false);playing=false;epoch++;model=null;root.hidden=true;root.style.display='none';normal().hidden=false;normal().style.display='';document.querySelector('.size-panel').classList.remove('huge-active');try{localStorage.removeItem('cube-huge-active');}catch{}}
+  function close(){if(!model)return;manualMotion?.setActive(false);manualMotion?.setPaintActive(false);playing=false;epoch++;model=null;root.hidden=true;root.style.display='none';normal().hidden=false;normal().style.display='';document.querySelector('.size-panel').classList.remove('huge-active');try{localStorage.removeItem('cube-huge-active');}catch{}}
   function restoreSaved(){try{if(localStorage.getItem('cube-huge-active')!=='1')return;const data=JSON.parse(localStorage.getItem('cube-huge-v1'));if(data?.state)open(data.state.dimensions,data);}catch{try{localStorage.removeItem('cube-huge-active');}catch{}}}
   RouteLibrary.register('huge',()=>{if(!model)return null;const snapshot=saveData(),journal=plan?{records:plan,cursor}:window.cubeFormulaPanel?.result?{records:window.cubeFormulaPanel.steps.map(s=>s.moves),cursor:window.cubeFormulaPanel.cursor}:manualMotion.serialize();snapshot.manualJournal=journal.records.length?journal:{records:model.turns.map(m=>[{...m}]),cursor:model.turns.length};return {snapshot,meaningful:!!(snapshot.manualJournal.records.length||model.edits.size||model.masks.length||model.baseFaces.some((c,i)=>c!==faces[i]))};});
   window.HugeCubeApp={open,close,restoreSaved,showError:text=>note(text,true),requires:dims=>dimensions(dims).some(n=>n>200),get active(){return !!model;}};

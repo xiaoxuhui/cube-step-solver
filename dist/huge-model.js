@@ -84,21 +84,24 @@
       return color;
     }
     colorAt(face,row,col){const cell=this.origin(face,row,col);return this.baseColor(cell.face,cell.row,cell.col);}
-    paint(face,row,col,color){
+    paint(face,row,col,color,toggle=false){
       if(![...faces,'*','?'].includes(color))throw Error('颜色无效。');
       if(this.isLocked(face,row,col))throw Error('奇数阶每面的正中心固定，请在目标配色中调整颜色。');
       const origin=this.origin(face,row,col),key=`${origin.face}:${origin.row}:${origin.col}`;
       if(!this.edits.has(key)&&this.edits.size>=100000)throw Error('已保存 100000 个单独填色格子，请先重置填色。');
-      this.edits.set(key,{...origin,color,maskCount:this.masks.length});this.revision++;
+      const current=this.colorAt(face,row,col),old=this.edits.get(key),source=old?.ignoredColor||this.ignoredBaseColor(origin);
+      let ignoredColor;if(color==='*'){if(toggle&&current==='*')color=source;else ignoredColor=current==='*'?source:current;}
+      this.edits.set(key,{...origin,color,maskCount:this.masks.length,...(ignoredColor?{ignoredColor}:{})});this.revision++;
     }
+    ignoredBaseColor(origin){const key=`${origin.face}:${origin.row}:${origin.col}`,edit=this.edits.get(key);if(edit?.color&&edit.color!=='*')return edit.color;if(this.ignoredBase){if(this.ignoredLookupSource!==this.ignoredBase){this.ignoredLookupSource=this.ignoredBase;this.ignoredLookup=new Map(this.ignoredBase.edits.map(e=>[`${e.face}:${e.row}:${e.col}`,e]));}const old=this.ignoredLookup.get(key),color=old?.ignoredColor||(old?.color!=='*'&&old?.color)||this.ignoredBase.baseFaces[faces.indexOf(origin.face)];return color&&color!=='*'?color:origin.face;}const color=this.baseFaces[faces.indexOf(origin.face)];return color==='*'?origin.face:color;}
     black(percent,seed=Math.floor(Math.random()*4294967296)){
       if(!Number.isInteger(percent)||percent<0||percent>100)throw Error('涂黑比例必须是 0–100 的整数。');
       if(this.masks.length>=100)throw Error('随机涂黑已达到 100 次，请重新生成后再试。');
       if(percent)this.masks.push({percent,seed:seed>>>0});this.revision++;
     }
     maskEmpty(){this.baseFaces=this.baseFaces.map(c=>c==='?'?'*':c);for(const edit of this.edits.values())if(edit.color==='?')edit.color='*';this.revision++;}
-    fillBlack(){this.baseFaces=faces.map(()=>'*');this.edits.clear();this.masks=[];this.revision++;}
-    reset(clear=false){this.turns=[];this.edits.clear();this.masks=[];this.baseFaces=faces.map(f=>clear?'?':f);this.compiled=null;this.revision++;}
+    fillBlack(){if(this.baseFaces.some(c=>c!=='*')||this.edits.size){const allBlack=this.baseFaces.every(c=>c==='*'),edits=new Map(allBlack?(this.ignoredBase?.edits||[]).map(e=>[`${e.face}:${e.row}:${e.col}`,e]):[]);for(const e of this.edits.values())edits.set(`${e.face}:${e.row}:${e.col}`,{...e,color:e.color==='*'?(e.ignoredColor||this.ignoredBaseColor(e)):e.color});this.ignoredBase={baseFaces:allBlack&&this.ignoredBase?[...this.ignoredBase.baseFaces]:[...this.baseFaces],edits:[...edits.values()]};}this.baseFaces=faces.map(()=>'*');this.edits.clear();this.masks=[];this.revision++;}
+    reset(clear=false){this.turns=[];this.edits.clear();this.masks=[];this.ignoredBase=null;this.baseFaces=faces.map(f=>clear?'?':f);this.compiled=null;this.revision++;}
     randomLength(random=Math.random){const n=Math.max(...this.dims),lo=Math.min(5000,Math.max(12,n*6)),hi=Math.min(10000,Math.max(24,n*12));return lo+Math.floor(random()*(hi-lo+1));}
     scramble(length=this.randomLength(),random=Math.random){
       if(!Number.isInteger(length)||length<0||length>10000)throw Error('打乱记录需为 0–10000 步。');
@@ -118,13 +121,15 @@
       if(this.groups([...this.turns,...inverse]).length)throw Error('还原记录验证失败。');
       return inverse;
     }
-    snapshot(){return {dimensions:[...this.dims],turns:this.turns.map(m=>({...m})),edits:[...this.edits.values()].map(e=>({...e})),masks:this.masks.map(m=>({...m})),baseFaces:[...this.baseFaces]};}
+    snapshot(){return {dimensions:[...this.dims],turns:this.turns.map(m=>({...m})),edits:[...this.edits.values()].map(e=>({...e})),masks:this.masks.map(m=>({...m})),baseFaces:[...this.baseFaces],...(this.ignoredBase?{ignoredBase:{baseFaces:[...this.ignoredBase.baseFaces],edits:this.ignoredBase.edits.map(e=>({...e}))}}:{})};}
     static restore(data){
       const model=new HugeCubeModel(data.dimensions);
       if(!Array.isArray(data.turns)||data.turns.length>MAX_HISTORY||!Array.isArray(data.edits)||data.edits.length>100000||!Array.isArray(data.masks)||data.masks.length>100||!Array.isArray(data.baseFaces)||data.baseFaces.length!==6||data.baseFaces.some(c=>![...faces,'*','?'].includes(c)))throw Error('超大魔方保存记录无效。');
       model.turns=data.turns.map(m=>model.normalize(m));model.baseFaces=[...data.baseFaces];
       for(const mask of data.masks){if(!Number.isInteger(mask.percent)||mask.percent<0||mask.percent>100||!Number.isInteger(mask.seed))throw Error('涂黑记录无效。');model.masks.push({percent:mask.percent,seed:mask.seed>>>0});}
-      for(const edit of data.edits){model.checkCell(edit.face,edit.row,edit.col);if(![...faces,'*','?'].includes(edit.color)||!Number.isInteger(edit.maskCount)||edit.maskCount<0||edit.maskCount>model.masks.length)throw Error('填色记录无效。');model.edits.set(`${edit.face}:${edit.row}:${edit.col}`,{...edit});}return model;
+      const checkMemory=e=>{if(e.ignoredColor!==undefined&&![...faces,'?'].includes(e.ignoredColor))throw Error('忽略颜色记录无效。');};
+      for(const edit of data.edits){model.checkCell(edit.face,edit.row,edit.col);if(![...faces,'*','?'].includes(edit.color)||!Number.isInteger(edit.maskCount)||edit.maskCount<0||edit.maskCount>model.masks.length)throw Error('填色记录无效。');checkMemory(edit);model.edits.set(`${edit.face}:${edit.row}:${edit.col}`,{...edit});}
+      if(data.ignoredBase){const base=data.ignoredBase;if(!Array.isArray(base.baseFaces)||base.baseFaces.length!==6||base.baseFaces.some(c=>![...faces,'*','?'].includes(c))||!Array.isArray(base.edits)||base.edits.length>100000)throw Error('忽略前填色无效。');for(const e of base.edits){model.checkCell(e.face,e.row,e.col);if(![...faces,'*','?'].includes(e.color))throw Error('忽略前颜色无效。');checkMemory(e);}model.ignoredBase={baseFaces:[...base.baseFaces],edits:base.edits.map(e=>({...e}))};}return model;
     }
   }
   const api={HugeCubeModel,MAX_DIMENSION,MAX_HISTORY,dimensions,quantity,count,faces,axes};

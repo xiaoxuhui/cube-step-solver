@@ -18,6 +18,14 @@
     const end=onPlane(ray(x,y,dims,v,layout),start.axis,start.coordinate);if(!end)return null;const t=end.point.map((n,i)=>n-start.point[i]),n=start.normal,cross=[n[1]*t[2]-n[2]*t[1],n[2]*t[0]-n[0]*t[2],n[0]*t[1]-n[1]*t[0]],a=cross.reduce((best,x,i)=>Math.abs(x)>Math.abs(cross[best])?i:best,0);if(Math.abs(cross[a])<1e-8)return null;
     return {axis:axes[a],layer:Math.max(0,Math.min(dims[a]-1,Math.round((start.point[a]+dims[a]-1)/2))),turns:-Math.sign(cross[a])};
   }
+  function pickCell(x,y,dims,v,layout){
+    const p=hit(x,y,dims,v,layout);if(!p)return null;
+    const [X,Y,Z]=dims,[a,b,c]=p.point,n=p.normal;
+    const face=n[2]===1?'F':n[2]===-1?'B':n[0]===1?'R':n[0]===-1?'L':n[1]===1?'U':'D';
+    const rc={F:[(Y-b)/2,(a+X)/2],B:[(Y-b)/2,(X-a)/2],R:[(Y-b)/2,(Z-c)/2],L:[(Y-b)/2,(c+Z)/2],U:[(c+Z)/2,(a+X)/2],D:[(Z-c)/2,(a+X)/2]}[face];
+    const shape={F:[Y,X],B:[Y,X],R:[Y,Z],L:[Y,Z],U:[Z,X],D:[Z,X]}[face];
+    return {face,row:Math.max(0,Math.min(shape[0]-1,Math.floor(rc[0]))),col:Math.max(0,Math.min(shape[1]-1,Math.floor(rc[1])))};
+  }
   class ManualMotion{
     constructor(a){
       this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;
@@ -25,6 +33,7 @@
       const original=document.getElementById(a.prefix+'manual-apply').closest('details');original.hidden=true;
       this.panel=document.createElement('section');this.panel.className='motion-panel';this.panel.innerHTML=`<button id="${a.prefix}draw-turn" class="secondary" aria-pressed="false">手动画线转动一层</button><p class="hint motion-help">点击后，在任意可见面上按住画一条竖线或横线，松开转动。起点所在行／列决定层，画线顺序决定方向。按 Esc 或再次点击按钮退出。</p><p id="${a.prefix}draw-status" class="motion-status" role="status"></p><p id="${a.prefix}manual-count" class="hint" role="status"></p><label class="animation-control"><input id="${a.prefix}manual-arrows" type="checkbox" checked>显示转动方向箭头</label>`;this.anchor=a.anchor||original;this.place();
       this.$=id=>document.getElementById(a.prefix+id);this.$('draw-turn').onclick=()=>this.setActive(!this.active);this.$('manual-arrows').onchange=()=>this.draw();
+      if(a.paint){const button=document.createElement('button');button.id=a.prefix+'paint-cube';button.className='secondary';button.textContent='在魔方上涂色';button.setAttribute('aria-pressed','false');button.onclick=()=>this.setPaintActive(!this.paintActive);this.panel.prepend(button);this.paintButton=button;const palette=document.createElement('div');palette.id=a.prefix+'scene-palette';palette.className='palette scene-palette';palette.hidden=true;this.panel.append(palette);const help=document.createElement('p');help.className='hint';help.textContent='开启涂色后先选颜色，再点击三维魔方的格子。忽略颜色：点一次变黑，再点恢复原色。拖动仍可调整视角，Esc 退出。';this.panel.append(help);}
       this.previous=this.$('prev');this.next=this.$('next');const previousHandler=this.previous.onclick,nextHandler=this.next.onclick;
       this.previous.onclick=e=>this.hasPlayback()?this.move(-1):previousHandler?.(e);this.next.onclick=e=>this.hasPlayback()?this.move(1):nextHandler?.(e);
       this.runButton=this.$('run');this.resetButton=this.$(a.huge?'reset':'reset-run');const runHandler=this.runButton.onclick,resetHandler=this.resetButton.onclick;
@@ -35,7 +44,7 @@
       this.arrangeLayout(wrap,cameras,adjust);
       for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])a.scene.addEventListener(type,e=>this.pointer(type,e),true);
       const resetHint=document.createElement('p');resetHint.className='hint';resetHint.textContent='改填色、改尺寸或计算新还原方案后，手动回放记录重新开始。';this.parameters.append(resetHint);
-      window.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.active){e.preventDefault();this.setActive(false);}});window.addEventListener('blur',()=>{this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.cancelStroke();this.draw();}).observe(a.scene);this.update();
+      window.addEventListener('keydown',e=>{if(e.key==='Escape'&&(this.active||this.paintActive)){e.preventDefault();this.setActive(false);this.setPaintActive(false);}});window.addEventListener('blur',()=>{this.paintStroke=null;this.cancelStroke();this.draw();});a.scene.addEventListener('lostpointercapture',e=>{if(this.paintStroke?.id===e.pointerId)this.paintStroke=null;if(this.stroke?.id===e.pointerId){this.cancelStroke();this.draw();}});new ResizeObserver(()=>{this.paintStroke=null;this.cancelStroke();this.draw();}).observe(a.scene);this.update();
     }
     adjustView(direction){const turn={up:['X',10],down:['X',-10],left:['Y',-10],right:['Y',10],ccw:['Z',-10],cw:['Z',10]}[direction];if(!turn||!this.a.model())return;if(this.stroke){this.cancelStroke();this.message('本次画线已取消，已调整观看视角。');}this.a.setView(rotateView(this.a.view(),...turn));this.a.persist();}
     arrangeLayout(wrap,cameras,adjust){
@@ -54,16 +63,21 @@
     }
     place(anchor=this.anchor){if(this.topTools)this.topTools.append(this.panel);else anchor?.after(this.panel);}
     message(t){this.$('draw-status').textContent=t;}
-    setActive(on){this.cancelStroke();this.active=on;this.a.scene.classList.toggle('draw-mode',on);this.$('draw-turn').setAttribute('aria-pressed',String(on));this.$('draw-turn').textContent=on?'退出画线转动（Esc）':'手动画线转动一层';this.message(on?'画线模式：在魔方面上按住画线，松开后转动；Esc 取消。':'已退出画线模式，可以拖动观看魔方。');this.draw();}
+    setActive(on){if(on)this.setPaintActive(false);this.cancelStroke();this.active=on;this.a.scene.classList.toggle('draw-mode',on);this.$('draw-turn').setAttribute('aria-pressed',String(on));this.$('draw-turn').textContent=on?'退出画线转动（Esc）':'手动画线转动一层';this.message(on?'画线模式：在魔方面上按住画线，松开后转动；Esc 取消。':'已退出画线模式，可以拖动观看魔方。');this.draw();}
+    setPaintActive(on){if(!this.paintButton)return;if(on&&this.active)this.setActive(false);this.paintStroke=null;this.paintActive=on;this.paintButton.setAttribute('aria-pressed',String(on));this.paintButton.textContent=on?'退出魔方涂色（Esc）':'在魔方上涂色';this.$('scene-palette').hidden=!on;this.a.scene.classList.toggle('paint-mode',on);this.message(on?'选择颜色后，直接点击三维魔方格子；拖动调整视角，Esc 退出。':'已退出魔方涂色。');}
+    paintPointer(type,e){e.stopImmediatePropagation();e.preventDefault();const a=this.a;if(!a.model()||a.locked()||this.working){this.paintStroke=null;return;}const rect=a.scene.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+      if(type==='pointerdown'){if(e.button!==0||this.paintStroke)return;const cell=pickCell(x,y,a.model().dims,a.view(),this.layout());this.paintStroke={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragged:false,cell};a.scene.setPointerCapture(e.pointerId);}
+      else if(this.paintStroke?.id===e.pointerId){const s=this.paintStroke;if(type==='pointercancel'){this.paintStroke=null;return;}if(Math.hypot(e.clientX-s.x,e.clientY-s.y)>6)s.dragged=true;if(type==='pointermove'&&s.dragged){a.setView(rotateView(rotateView(a.view(),'Y',(e.clientX-s.lastX)*.5),'X',-(e.clientY-s.lastY)*.5));s.lastX=e.clientX;s.lastY=e.clientY;}if(type==='pointerup'){this.paintStroke=null;if(a.scene.hasPointerCapture(e.pointerId))a.scene.releasePointerCapture(e.pointerId);if(!s.dragged&&s.cell){try{a.paint(s.cell);this.message('填色已自动保存，展开图与三维魔方已同步。');}catch(error){this.message(error.message);}}else a.persist();}}
+    }
     cancelStroke(){const id=this.stroke?.id;this.stroke=null;if(id!==undefined&&this.a.scene.hasPointerCapture(id))this.a.scene.releasePointerCapture(id);}
     layout(){const r=this.a.scene.getBoundingClientRect();return {w:r.width,h:r.height,huge:!!this.a.huge};}
-    pointer(type,e){if(!this.active)return;e.stopImmediatePropagation();e.preventDefault();const a=this.a;if(!a.model()||a.locked()||this.working)return;const rect=a.scene.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+    pointer(type,e){if(this.paintActive)return this.paintPointer(type,e);if(!this.active)return;e.stopImmediatePropagation();e.preventDefault();const a=this.a;if(!a.model()||a.locked()||this.working)return;const rect=a.scene.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
       if(type==='pointerdown'){if(this.stroke||e.button!==0)return;const start=hit(x,y,a.model().dims,a.view(),this.layout());if(!start){this.message('请从魔方的可见面上开始画线。');return;}this.stroke={id:e.pointerId,start,x,y,endX:x,endY:y,move:null};a.scene.setPointerCapture(e.pointerId);this.message('继续画线，松开转动；Esc 取消。');}
       else if(this.stroke?.id===e.pointerId){if(type==='pointercancel'){this.cancelStroke();this.message('本次画线已取消。');}
         else{const s=this.stroke;s.endX=x;s.endY=y;s.move=Math.hypot(x-s.x,y-s.y)>=12?gesture(s.start,x,y,a.model().dims,a.view(),this.layout()):null;if(s.move){if(!a.model().square(s.move.axis))s.move.turns=2;this.message(`${s.move.axis} 轴 · 第 ${s.move.layer+1} 层 · ${s.move.turns===2?'180°':s.move.turns>0?'顺时针 90°':'逆时针 90°'}（正对轴正面）`);}if(type==='pointerup'){const move=s.move;this.cancelStroke();if(move)this.move(0,[move]);else this.message('画线太短，未执行转动。');}}
       }this.draw();
     }
-    clear(){this.playing=false;this.runEpoch++;this.resetPending=false;this.records=[];this.cursor=0;this.cancelStroke();this.update();}
+    clear(refresh=true){this.playing=false;this.runEpoch++;this.resetPending=false;this.records=[];this.cursor=0;this.cancelStroke();if(refresh)this.update();}
     serialize(){return {records:this.records,cursor:this.cursor};}
     restore(data){this.clear();try{if(!data||!Array.isArray(data.records)||data.records.length>100000||!Number.isInteger(data.cursor)||data.cursor<0||data.cursor>data.records.length)return;const model=this.a.model();this.records=data.records.map(g=>{if(!Array.isArray(g)||!g.length)throw Error();const moves=g.map(m=>model.normalize(m));if(moves.some(m=>m.axis!==moves[0].axis)||new Set(moves.map(m=>m.layer)).size!==moves.length)throw Error();return moves;});this.cursor=data.cursor;}catch{this.records=[];this.cursor=0;}this.update();}
     archiveBranch(){return !!root.RouteLibrary.beforeLeave();}
@@ -85,7 +99,7 @@
     }
     speed(){const value=Number(this.$(this.a.huge?'speed':'run-speed')?.value);return Number.isFinite(value)&&value>=.5&&value<=120?value:4;}
     hasPlayback(){return this.records.length>0&&!this.a.hasPlan();}
-    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;this.$('manual-count').textContent='当前魔方与回放位置自动保存；路线库是否自动新增由下方开关控制。';
+    update(){const locked=this.working||this.a.locked();this.$('draw-turn').disabled=locked;if(this.paintButton)this.paintButton.disabled=locked;this.$('manual-count').textContent='当前魔方与回放位置自动保存；路线库是否自动新增由下方开关控制。';
       if(this.hasPlayback()){
         this.previous.disabled=locked||!this.cursor;this.next.disabled=locked||this.cursor===this.records.length;this.previous.textContent='上一步';this.next.textContent='下一步';
         this.runButton.textContent=this.playing?'暂停':'运行';this.runButton.disabled=this.resetting||!this.playing&&(locked||this.cursor===this.records.length);this.resetButton.disabled=this.resetting||!this.cursor&&!this.working;
@@ -102,5 +116,6 @@
     }
   }
   ManualMotion.rotateView=rotateView;
-  const api={transform,inverse,ray,hit,gesture,rotateView,ManualMotion};if(typeof module==='object')module.exports=api;root.ManualMotion=ManualMotion;
+  ManualMotion.pickCell=pickCell;
+  const api={transform,inverse,ray,hit,gesture,rotateView,pickCell,ManualMotion};if(typeof module==='object')module.exports=api;root.ManualMotion=ManualMotion;
 })(typeof window==='undefined'?globalThis:window);

@@ -2,7 +2,7 @@
   const {faces,names,describe}=CubeCore;
   const {CuboidModel}=Cuboid;
   const colors={w:{name:'白',hex:'#f3f4ef'},r:{name:'红',hex:'#ef5966'},g:{name:'绿',hex:'#43c99a'},y:{name:'黄',hex:'#f3d358'},o:{name:'橙',hex:'#f6984c'},b:{name:'蓝',hex:'#508aeb'},k:{name:'黑',hex:'#07090e'}};
-  let model=new CuboidModel(),centers=['w','r','g','y','o','b'],stickers=[],selected='w',history=[],scrambleCount=null;
+  let model=new CuboidModel(),centers=['w','r','g','y','o','b'],stickers=[],ignoredColors='',selected='w',history=[],scrambleCount=null;
   let moves=[],steps=[],cursor=0,hasPlan=false,busy=false,animating=false,worker=null,job=0,timer=null;
   let playing=false,playEpoch=0,planStart=null,resetPending=false,solveStart=null;
   const largeView=new LargeCubeView();
@@ -18,15 +18,23 @@
   const status=(text,kind='')=>{$('status').textContent=text;$('status').className='status '+kind;};
   const faceColor=face=>centers[faces.indexOf(face)];
   function encoded(){return stickers.map(c=>c==='k'?'*':faces[centers.indexOf(c)]||'?').join('');}
-  function fromPattern(text){stickers=[...text].map(c=>c==='*'?'k':faceColor(c));}
+  function fromPattern(text,keepIgnored=false){stickers=[...text].map(c=>c==='*'?'k':faceColor(c));if(!keepIgnored)ignoredColors='.'.repeat(stickers.length);}
+  function restoreIgnored(value){ignoredColors=typeof value==='string'&&value.length===stickers.length&&/^[.wrgyob?]*$/.test(value)?value:'.'.repeat(stickers.length);}
+  function rememberPaint(i,color,toggle=false,batch=null){const memory=batch||[...ignoredColors];if(color==='k'){if(stickers[i]==='k'&&toggle){stickers[i]=memory[i]&&memory[i]!=='.'?(memory[i]==='?'?null:memory[i]):faceColor(model.cells[i].face);memory[i]='.';}else{if(stickers[i]!=='k')memory[i]=stickers[i]??'?';stickers[i]='k';}}else{stickers[i]=color;memory[i]='.';}if(!batch)ignoredColors=memory.join('');}
+  function rotateIgnored(group){ignoredColors=model.applyGroup(ignoredColors,group);}
+  function paintCell(i,archive=false){if(busy||animating||playing||formulaLocked)return;if(archive&&selected!=='k')RouteLibrary.beforeLeave();rememberPaint(i,selected,selected==='k');retainHistory();if(selected==='k'){finishIgnoreEdit();status('忽略状态已切换；移动记录和播放位置保持不变，不新增路线。');}else{invalidate();status('填色已更新，完成后可以重新计算。');renderAll();}}
+  function finishIgnoreEdit(){
+    const rebase=(start,groups)=>{if(!start)return;let text=stickers.map(c=>c??'?').join(''),memory=ignoredColors;for(let i=groups.length-1;i>=0;i--){const inverse=model.inverseGroup(groups[i]);text=model.applyGroup(text,inverse);memory=model.applyGroup(memory,inverse);}start.stickers=[...text].map(c=>c==='?'?null:c);start.ignoredColors=memory;};
+    rebase(planStart,steps.slice(0,cursor));if(formulaPanel?.result){rebase(formulaPanel.start,formulaPanel.steps.slice(0,formulaPanel.cursor).map(step=>step.moves));formulaPanel.render();}renderAll();
+  }
   fromPattern(model.solved);
-  function saveData(){return {centers,stickers,dimensions:model.dims,history,scrambleCount,manualJournal:manualMotion?.serialize()||savedManual,view,parallelEnabled:$('parallel-enabled').checked,animationEnabled:$('animation-enabled').checked,speed:Number($('run-speed').value),blackPercent:Number($('black-percent').value)};}
+  function saveData(){return {centers,stickers,ignoredColors,dimensions:model.dims,history,scrambleCount,manualJournal:manualMotion?.serialize()||savedManual,view,parallelEnabled:$('parallel-enabled').checked,animationEnabled:$('animation-enabled').checked,speed:Number($('run-speed').value),blackPercent:Number($('black-percent').value)};}
   function save(){try{localStorage.setItem('cube-step-v1',JSON.stringify(saveData()));return true;}catch{return false;}}
   try{
     const v=JSON.parse(localStorage.getItem('cube-step-v1'));
     if(v){const candidate=new CuboidModel(v.dimensions||[3,3,3]);
       if(v.centers?.length===6&&new Set(v.centers).size===6&&v.centers.every(c=>colors[c]&&c!=='k')&&v.stickers?.length===candidate.cells.length&&v.stickers.every(c=>c===null||colors[c])){
-        model=candidate;centers=v.centers;stickers=v.stickers;history=null;savedManual=v.manualJournal;if(v.view&&[v.view.x,v.view.y,v.view.z,v.view.scale].every(Number.isFinite)&&v.view.scale>=.65&&v.view.scale<=1.3)view={...v.view,roll:Number.isFinite(v.view.roll)?v.view.roll:0};
+        model=candidate;centers=v.centers;stickers=v.stickers;restoreIgnored(v.ignoredColors);history=null;savedManual=v.manualJournal;if(v.view&&[v.view.x,v.view.y,v.view.z,v.view.scale].every(Number.isFinite)&&v.view.scale>=.65&&v.view.scale<=1.3)view={...v.view,roll:Number.isFinite(v.view.roll)?v.view.roll:0};
         if(Array.isArray(v.history)&&model.knownSolution(encoded(),v.history)!==null)history=v.history;
         if(Number.isInteger(v.scrambleCount)&&v.scrambleCount>=0&&v.scrambleCount<=10000)scrambleCount=v.scrambleCount;
         if(Number.isInteger(v.blackPercent)&&v.blackPercent>=0&&v.blackPercent<=100)$('black-percent').value=v.blackPercent;
@@ -36,8 +44,8 @@
       }
     }
   }catch{}
-  function snapshot(){return {stickers:[...stickers],history:history?history.map(m=>({...m})):null};}
-  function invalidate(keepFormula=false,keepManual=false){if(!keepManual)manualMotion?.clear();if(!keepFormula)formulaPanel?.clear();playing=false;playEpoch++;planStart=null;resetPending=false;moves=[];steps=[];cursor=0;hasPlan=false;$('solver-method').textContent='';updateSteps();}
+  function snapshot(){return {stickers:[...stickers],ignoredColors,history:history?history.map(m=>({...m})):null};}
+  function invalidate(keepFormula=false,keepManual=false){playing=false;playEpoch++;planStart=null;resetPending=false;moves=[];steps=[];cursor=0;hasPlan=false;$('solver-method').textContent='';if(!keepManual)manualMotion?.clear(false);if(!keepFormula)formulaPanel?.clear();updateSteps();}
   function retainHistory(){if(history&&model.knownSolution(encoded(),history)===null)history=null;}
   function appendHistory(move){
     if(!history)return;
@@ -47,20 +55,23 @@
     if(history.length>10000)history=null;
   }
   function renderPalette(){
-    $('palette').replaceChildren();
+    net.dataset.ignorePaint=String(selected==='k');
+    for(const container of [$('palette'),$('scene-palette')].filter(Boolean)){
+    container.replaceChildren();
     for(const [key,color]of Object.entries(colors)){
       const count=stickers.filter(c=>c===key).length,b=document.createElement('button');
       const face=faces[centers.indexOf(key)],limit=face?model.shapes[face][0]*model.shapes[face][1]:0;
       const stacked=limit>=1000||(key==='k'&&count>=1000);
       const countText=stacked?`<span>${count}</span><span>${key==='k'?'忽略':'/ '+limit}</span>`:key==='k'?count+' 忽略':count+' / '+limit;
       b.className='paint';b.setAttribute('aria-pressed',String(selected===key));b.setAttribute('aria-label',`${color.name}色，已填 ${count} 格`);
-      b.innerHTML=`<span class="paint-swatch" style="background:${color.hex}"></span><span>${color.name}</span><span class="paint-count ${stacked?'stack':''} ${key!=='k'&&count>limit?'over':''}">${countText}</span>`;
-      b.disabled=busy||animating||playing||formulaLocked;b.onclick=()=>{selected=key;renderPalette();};$('palette').append(b);
+      b.innerHTML=`<span class="paint-swatch" style="background:${color.hex}"></span><span>${key==='k'?'忽略颜色':color.name}</span><span class="paint-count ${stacked?'stack':''} ${key!=='k'&&count>limit?'over':''}">${countText}</span>`;
+      b.disabled=busy||animating||playing||formulaLocked;b.onclick=()=>{selected=key;renderPalette();};container.append(b);
+    }
     }
   }
   function renderNet(){
     if(isLarge()){
-      largeView.renderNet({net,model,stickers,colors,disabled:busy||animating||playing||formulaLocked,onPaint:i=>{if(model.cells[i].locked){status('奇数阶每面的正中心固定；可在目标配色中调整它的颜色。');return;}stickers[i]=selected;if(selected!=='k')retainHistory();invalidate();status('填色已更新，完成后可以重新计算。');renderAll();}});return;
+      largeView.renderNet({net,model,stickers,colors,disabled:busy||animating||playing||formulaLocked,onPaint:paintCell});return;
     }
     net.className='net';net.style.display='grid';
     net.replaceChildren();const [X,,Z]=model.dims;
@@ -75,7 +86,7 @@
         b.className='sticker'+(g.center?' center':'');b.style.background=colors[c]?.hex||'#323d50';b.dataset.cell=i;
         b.setAttribute('aria-label',`${names[face]}面 ${g.row+1}行 ${g.col+1}列，${colors[c]?.name||'未填'}${g.locked?'，正中心固定':''}`);
         b.disabled=g.locked||busy||animating||playing||formulaLocked;if(g.center){b.textContent=face;if(c==='k')b.style.color='#c7d0e5';}
-        b.onclick=()=>{stickers[i]=selected;if(selected!=='k')retainHistory();invalidate();status('填色已更新，完成后可以重新计算。');renderAll();};grid.append(b);
+        b.onclick=()=>paintCell(i);grid.append(b);
       }
       wrap.append(title,grid);net.append(wrap);
     });
@@ -104,17 +115,17 @@
     const parallel=$('parallel-enabled').checked,unit=parallel?'组':'步';
     if(!animating){$('net-process-label').textContent=hasPlan?`展开图运行：已执行 ${cursor} / ${steps.length} ${unit}`:'展开图与三维视图同步显示每一步。';$('net-process-value').textContent='';$('net-process-fill').style.transform=`scaleX(${hasPlan?(steps.length?cursor/steps.length:1):0})`;}
     $('scramble-info').textContent=scrambleCount===null?'每次随机生成时，转法和打乱步数都会随机。':`最近一次生成：随机打乱 ${scrambleCount} 步。还原步数以计算结果为准。`;
-    const complete=hasPlan&&cursor===steps.length;
-    $('step-label').textContent=hasPlan?(complete?'还原完成':`下一${unit} · 第 ${cursor+1} ${unit}`):'等待计算';$('step-count').textContent=`${cursor} / ${steps.length}${parallel?' 组':''}`;
+    const complete=hasPlan&&cursor===steps.length,goalMet=complete&&model.isSolved(encoded());
+    $('step-label').textContent=hasPlan?(complete?(goalMet?'还原完成':'步骤已执行完'):`下一${unit} · 第 ${cursor+1} ${unit}`):'等待计算';$('step-count').textContent=`${cursor} / ${steps.length}${parallel?' 组':''}`;
     const current=animating&&activeStep?activeStep:hasPlan&&!complete?steps[cursor]:null;
-    const info=current?stepInfo(current):null;$('move-token').textContent=complete?'✓':info?.token||'—';
+    const info=current?stepInfo(current):null;$('move-token').textContent=goalMet?'✓':info?.token||'—';
     $('move-token').style.fontSize=(info?.token?.length||0)>=4?'20px':'28px';
-    $('instruction-title').textContent=info?.title||(complete?(stickers.includes('k')?'非黑色格子已归位':'六面已经归位'):'准备好你的魔方');
-    $('instruction-detail').textContent=info?.detail||(complete?(stickers.includes('k')?'黑色格子不参与完成判断。你可以返回上一步复习。':'已完成全部步骤。你可以返回上一步复习。'):'填写六面颜色后，点击“计算还原步骤”。');
+    $('instruction-title').textContent=info?.title||(complete?(goalMet?(stickers.includes('k')?'非黑色格子已归位':'六面已经归位'):'当前颜色尚未归位'):'准备好你的魔方');
+    $('instruction-detail').textContent=info?.detail||(complete?(goalMet?(stickers.includes('k')?'黑色格子不参与完成判断。你可以返回上一步复习。':'已完成全部步骤。你可以返回上一步复习。'):'忽略颜色已调整，原步骤和移动位置保留；需要时可重新计算还原。'):'填写六面颜色后，点击“计算还原步骤”。');
     $('parallel-count').textContent=hasPlan?`${parallel?'并行执行':'逐层执行'}：共 ${steps.reduce((n,group)=>n+group.length,0)} 次层转动，原方案 ${moves.length} 步。`:(parallel?'并行模式：同轴不同层可在一组内同时转动。':'');
     $('parallel-group-details').hidden=!(parallel&&current&&current.length>1);$('parallel-layer-list').textContent=current?model.normalizeGroup(current).map(move=>model.describe(move).title).join('\n'):'';
     const percent=hasPlan?(steps.length?cursor/steps.length*100:100):0;$('progress-fill').style.width=percent+'%';document.querySelector('.progress').setAttribute('aria-valuenow',String(Math.round(percent)));
-    $('prev').disabled=!hasPlan||cursor===0||busy||animating||playing;$('prev').textContent=parallel?'上一组':'上一步';$('next').disabled=!hasPlan||complete||busy||animating||playing;$('next').textContent=complete?'已完成还原':animating?'正在转动…':parallel?'执行下一组':'执行下一步';
+    $('prev').disabled=!hasPlan||cursor===0||busy||animating||playing;$('prev').textContent=parallel?'上一组':'上一步';$('next').disabled=!hasPlan||complete||busy||animating||playing;$('next').textContent=complete?(goalMet?'已完成还原':'步骤已完成'):animating?'正在转动…':parallel?'执行下一组':'执行下一步';
     $('run').textContent=playing?'暂停':'运行';$('run').disabled=busy||!hasPlan||complete||(!playing&&animating);$('reset-run').disabled=!planStart||busy;
     $('net-run').textContent=$('run').textContent;$('net-run').disabled=$('run').disabled;$('net-next').textContent=parallel?'下一组':'下一步';$('net-next').disabled=$('next').disabled;$('net-reset').disabled=$('reset-run').disabled;
     $('speed-value').textContent=$('run-speed').value+' '+unit+'/秒';$('speed-number-unit').textContent=unit+'/秒';
@@ -129,7 +140,7 @@
     $('centers').replaceChildren();faces.forEach((face,i)=>{
       const label=document.createElement('label');label.textContent=`${names[face]}面 ${face}`;const sel=document.createElement('select');sel.setAttribute('aria-label',`${names[face]}面目标颜色`);
       Object.entries(colors).filter(([k])=>k!=='k').forEach(([k,v])=>{const opt=document.createElement('option');opt.value=k;opt.textContent=v.name;sel.append(opt);});sel.value=centers[i];
-      sel.onchange=()=>{const old=centers[i],other=centers.indexOf(sel.value),next=sel.value;centers[i]=next;centers[other]=old;stickers=stickers.map(c=>c===old?next:c===next?old:c);invalidate();renderCenters();renderAll();status('目标配色已调整；请对照实物检查其余方格。');};label.append(sel);$('centers').append(label);
+      sel.onchange=()=>{const old=centers[i],other=centers.indexOf(sel.value),next=sel.value;centers[i]=next;centers[other]=old;stickers=stickers.map(c=>c===old?next:c===next?old:c);ignoredColors=[...ignoredColors].map(c=>c===old?next:c===next?old:c).join('');invalidate();renderCenters();renderAll();status('目标配色已调整；请对照实物检查其余方格。');};label.append(sel);$('centers').append(label);
     });
   }
   function renderManual(){
@@ -143,7 +154,7 @@
     $('solver-scope').textContent=model.classic||model.pocket?'二阶、三阶支持任意合法填色求解。':'此尺寸使用置换搜索和化简求解；复杂随机状态会使用打乱记录构造可验证的解。复杂自填状态可能超出搜索范围。';
     $('preview-hint').textContent=isLarge()?'拖动查看各面 · 按真实格数绘制，缩小时平滑显示':'拖动查看各面 · 滚轮缩放';
     document.querySelector('.orientation').textContent=isLarge()?'大尺寸按单面填写。先选一个面，行从上向下、列从左向右；可缩放、滚动，或按行列精确填色。':'展开方向：前面居中，上、下分别在前面的上方和下方；背面在右面右侧。按展开图方向填写。';
-    $('paint-hint').textContent='先选颜色，再点方格，也可以输入颜色。'+(model.fixedCenters?'奇数阶正中心的位置固定，但颜色仍可重新填写；目标配色单独设置。':'偶数阶没有固定正中心，所有格子均可填写。')+'黑色表示忽略。';renderManual();readFace();formulaPanel?.bind(window.CubeNormalFormulaAdapter);
+    $('paint-hint').textContent='先选颜色，再点方格，也可以输入颜色。'+(model.fixedCenters?'奇数阶正中心的位置固定，但颜色仍可重新填写；目标配色单独设置。':'偶数阶没有固定正中心，所有格子均可填写。')+'选择忽略颜色后，点击变黑，再点恢复原色。';renderManual();readFace();formulaPanel?.bind(window.CubeNormalFormulaAdapter);
   }
   function readFace(){
     const face=$('input-face').value,[rows,cols]=model.shapes[face],offset=model.offsets[face];
@@ -159,7 +170,7 @@
       entered=ColorInput.parseFace($('face-input').value,rows*cols);
       for(let j=0;j<entered.length;j++)if(model.cells[offset+j].locked&&entered[j]!==stickers[offset+j]&&entered[j]!=='k')throw Error('奇数阶正中心固定，请保留当前中心颜色或使用黑色忽略。');
     }catch(error){$('face-input-status').textContent=error.message;$('face-input-status').className='error';return;}
-    for(let j=0;j<entered.length;j++)stickers[offset+j]=entered[j];
+    const memory=[...ignoredColors];for(let j=0;j<entered.length;j++)rememberPaint(offset+j,entered[j],false,memory);ignoredColors=memory.join('');
     retainHistory();invalidate();faceDraftDirty=false;if(isLarge())largeView.face=face;renderAll();
     $('face-input-status').textContent=`${names[face]}面已应用 ${entered.length} 格。`;$('face-input-status').className='success';status('手动颜色已应用，可以继续填写其他面或计算还原步骤。');
   };
@@ -200,13 +211,13 @@
     const percent=Number($('black-percent').value);if($('black-percent').value.trim()===''||!Number.isInteger(percent)||percent<0||percent>100){status('涂黑比例必须是 0 到 100 的整数。','error');return;}
     const eligible=model.cells.map((g,i)=>i).filter(i=>!model.cells[i].locked&&stickers[i]!==null),count=Math.round(eligible.length*percent/100);
     for(let i=eligible.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[eligible[i],eligible[j]]=[eligible[j],eligible[i]];}
-    let added=0;for(const i of eligible.slice(0,count)){if(stickers[i]!=='k')added++;stickers[i]='k';}
-    invalidate();renderAll();status(`随机选取 ${count} 格，本次新增 ${added} 个黑格；其余颜色保留。`);
+    const memory=[...ignoredColors];let added=0;for(const i of eligible.slice(0,count)){if(stickers[i]!=='k')added++;rememberPaint(i,'k',false,memory);}ignoredColors=memory.join('');
+    finishIgnoreEdit();status(`随机选取 ${count} 格，本次新增 ${added} 个黑格；其余颜色保留。`);
   };
   $('black-percent').onchange=save;
-  $('all-black').onclick=()=>{stickers.fill('k');invalidate();renderAll();status('所有格子已涂黑，包含三阶中心格。黑色全部忽略，无需转动；可再填入需要还原的颜色。','success');};
-  $('clear').onclick=()=>{stickers=model.cells.map(g=>g.locked?faceColor(g.face):null);history=null;scrambleCount=null;invalidate();renderAll();status('已清空全部方格，包含中心格；目标配色保留。');};
-  $('mask-empty').onclick=()=>{stickers=stickers.map(c=>c===null?'k':c);invalidate();renderAll();status('未填格已涂黑；计算时只要求非黑色格子归位。');};
+  $('all-black').onclick=()=>{const memory=[...ignoredColors];for(let i=0;i<stickers.length;i++)rememberPaint(i,'k',false,memory);ignoredColors=memory.join('');finishIgnoreEdit();status('所有格子已涂黑；选择“忽略颜色”再点格子可恢复涂黑前的颜色。','success');};
+  $('clear').onclick=()=>{stickers=model.cells.map(()=>null);ignoredColors='.'.repeat(stickers.length);history=null;scrambleCount=null;invalidate();renderAll();status('已清空全部方格，包含中心格；目标配色保留。');};
+  $('mask-empty').onclick=()=>{const memory=[...ignoredColors];for(let i=0;i<stickers.length;i++)if(stickers[i]===null)rememberPaint(i,'k',false,memory);ignoredColors=memory.join('');finishIgnoreEdit();status('未填格已涂黑；计算时只要求非黑色格子归位。');};
   function finishSolve(){clearTimeout(timer);timer=null;busy=false;renderPalette();renderNet();updateSteps();}
   function workerError(message){finishSolve();worker?.terminate();worker=null;status(message,'error');}
   $('solve').onclick=()=>{
@@ -247,16 +258,16 @@
         requestAnimationFrame(frame);
       });}finally{netMotion.finish();activeTurn=null;}
     }
-    fromPattern(model.applyGroup(text,groupMoves));for(const move of groupMoves)appendHistory(move);animating=false;activeStep=null;
+    rotateIgnored(groupMoves);fromPattern(model.applyGroup(text,groupMoves),true);for(const move of groupMoves)appendHistory(move);animating=false;activeStep=null;
   }
   const animateMove=move=>animateStep([move]);
   function pauseRun(){playing=false;playEpoch++;renderPalette();if(!animating)renderNet();updateSteps();}
-  function restoreRun(){if(!planStart)return;playing=false;playEpoch++;resetPending=false;stickers=[...planStart.stickers];history=planStart.history?planStart.history.map(m=>({...m})):null;cursor=0;renderAll();status('已重置本次运行，恢复计算前的魔方。');}
+  function restoreRun(){if(!planStart)return;playing=false;playEpoch++;resetPending=false;stickers=[...planStart.stickers];restoreIgnored(planStart.ignoredColors);history=planStart.history?planStart.history.map(m=>({...m})):null;cursor=0;renderAll();status('已重置本次运行，恢复计算前的魔方。');}
   async function stepForward(){
     if(animating||busy||!hasPlan||cursor>=steps.length)return;
     await animateStep(steps[cursor]);cursor++;
     if(resetPending){restoreRun();return;}
-    if(cursor===steps.length){playing=false;playEpoch++;status(stickers.includes('k')?'还原完成！所有非黑色格子都已归位，黑色格子忽略。':'还原完成！六个面都已同色。','success');}
+    if(cursor===steps.length){playing=false;playEpoch++;status(model.isSolved(encoded())?(stickers.includes('k')?'还原完成！所有非黑色格子都已归位，黑色格子忽略。':'还原完成！六个面都已同色。'):'原步骤已执行完；当前颜色尚未归位，可重新计算。',model.isSolved(encoded())?'success':'');}
     renderAll();
   }
   $('next').onclick=()=>{if(!playing)return stepForward();};
@@ -272,9 +283,9 @@
       if($('animation-enabled').checked){await stepForward();nextStepAt=now+interval;}
       else{
         const count=Math.min(12,steps.length-cursor,Math.floor((now-nextStepAt)/interval)+1);let state=encoded();
-        for(let n=0;n<count;n++){const group=steps[cursor++];state=model.applyGroup(state,group);for(const move of group)appendHistory(move);}
-        fromPattern(state);nextStepAt+=count*interval;if(nextStepAt<now-250)nextStepAt=now-250;
-        if(cursor===steps.length){playing=false;playEpoch++;status(stickers.includes('k')?'还原完成！所有非黑色格子都已归位，黑色格子忽略。':'还原完成！六个面都已同色。','success');}
+        for(let n=0;n<count;n++){const group=steps[cursor++];state=model.applyGroup(state,group);rotateIgnored(group);for(const move of group)appendHistory(move);}
+        fromPattern(state,true);nextStepAt+=count*interval;if(nextStepAt<now-250)nextStepAt=now-250;
+        if(cursor===steps.length){playing=false;playEpoch++;status(model.isSolved(encoded())?(stickers.includes('k')?'还原完成！所有非黑色格子都已归位，黑色格子忽略。':'还原完成！六个面都已同色。'):'原步骤已执行完；当前颜色尚未归位，可重新计算。',model.isSolved(encoded())?'success':'');}
         renderAll();await new Promise(resolve=>setTimeout(resolve,0));
       }
     }
@@ -308,9 +319,9 @@
   $('scene').onpointerup=$('scene').onpointercancel=()=>{pointer=null;save();};
   $('scene').addEventListener('wheel',e=>{e.preventDefault();view.scale=Math.max(.65,Math.min(1.3,view.scale-e.deltaY*.001));applyView();save();},{passive:false});
   formulaPanel=new FormulaPanel($('formula-panel'));window.cubeFormulaPanel=formulaPanel;
-  window.CubeNormalFormulaAdapter={ui:{actions:$('solve').closest('.solve-actions'),body:$('normal-playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(busy||playing||animating)throw Error('请先暂停当前运行。');model.validate(encoded());},input:()=>({text:encoded(),dimensions:model.dims,history}),snapshot,restore:data=>{stickers=[...data.stickers];history=data.history?data.history.map(m=>({...m})):null;},enter:()=>invalidate(true),active:on=>{manualMotion?.place(on?$('formula-panel').querySelector('.step-top'):undefined);$('normal-playback').hidden=on;$('status').hidden=on;$('formula-status').hidden=!on;document.querySelector('.net-view-controls').hidden=on;},lock:on=>{const changed=formulaLocked!==on;formulaLocked=on;if(changed&&!animating){renderPalette();renderNet();}updateSteps();},refresh:renderAll,turn:animateStep,isSolved:()=>model.isSolved(encoded()),apply:groups=>{let state=encoded(),executed=0;for(const group of groups){if(model.isSolved(state))break;state=model.applyGroup(state,group);executed++;for(const m of group)appendHistory(m);}fromPattern(state);renderAll();return executed;},speed:()=>Number($('run-speed').value),animation:()=>$('animation-enabled').checked};
-  async function rewindManual(groups){let state=encoded();for(let i=0;i<groups.length;i++){state=model.applyGroup(state,groups[i]);if(i%25===24)await new Promise(resolve=>setTimeout(resolve,0));}fromPattern(state);for(const group of groups)for(const move of group)appendHistory(move);}
-  manualMotion=new ManualMotion({prefix:'',anchor:$('normal-playback').querySelector('.step-top'),scene:$('scene'),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);applyView();},hasPlan:()=>hasPlan||!!formulaPanel?.result,followRoute:()=>hasPlan?stepForward():formulaPanel.step(1),routeJournal:()=>hasPlan?{records:steps,cursor}:formulaPanel?.result?{records:formulaPanel.steps.map(s=>s.moves),cursor:formulaPanel.cursor}:manualMotion.serialize(),speed:()=>Number($('run-speed').value),running:on=>{playing=on;playEpoch++;},rewind:rewindManual,locked:()=>busy||animating||playing||formulaLocked,validate:()=>model.validate(encoded()),before:()=>invalidate(false,true),turn:animateStep,refresh:renderAll,persist:save,upcoming:()=>activeStep||((formulaPanel?.result)?formulaPanel.steps[formulaPanel.cursor]?.moves:hasPlan?steps[cursor]:null)});
+  window.CubeNormalFormulaAdapter={ui:{actions:$('solve').closest('.solve-actions'),body:$('normal-playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(busy||playing||animating)throw Error('请先暂停当前运行。');model.validate(encoded());},input:()=>({text:encoded(),dimensions:model.dims,history}),snapshot,restore:data=>{stickers=[...data.stickers];restoreIgnored(data.ignoredColors);history=data.history?data.history.map(m=>({...m})):null;},enter:()=>invalidate(true),active:on=>{manualMotion?.place(on?$('formula-panel').querySelector('.step-top'):undefined);$('normal-playback').hidden=on;$('status').hidden=on;$('formula-status').hidden=!on;document.querySelector('.net-view-controls').hidden=on;},lock:on=>{const changed=formulaLocked!==on;formulaLocked=on;if(changed&&!animating){renderPalette();renderNet();}updateSteps();},refresh:renderAll,turn:animateStep,isSolved:()=>model.isSolved(encoded()),apply:groups=>{let state=encoded(),executed=0;for(const group of groups){if(model.isSolved(state))break;state=model.applyGroup(state,group);rotateIgnored(group);executed++;for(const m of group)appendHistory(m);}fromPattern(state,true);renderAll();return executed;},speed:()=>Number($('run-speed').value),animation:()=>$('animation-enabled').checked};
+  async function rewindManual(groups){let state=encoded();for(let i=0;i<groups.length;i++){state=model.applyGroup(state,groups[i]);rotateIgnored(groups[i]);if(i%25===24)await new Promise(resolve=>setTimeout(resolve,0));}fromPattern(state,true);for(const group of groups)for(const move of group)appendHistory(move);}
+  manualMotion=new ManualMotion({prefix:'',anchor:$('normal-playback').querySelector('.step-top'),scene:$('scene'),paint:cell=>paintCell(model.offsets[cell.face]+cell.row*model.shapes[cell.face][1]+cell.col,true),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);applyView();},hasPlan:()=>hasPlan||!!formulaPanel?.result,followRoute:()=>hasPlan?stepForward():formulaPanel.step(1),routeJournal:()=>hasPlan?{records:steps,cursor}:formulaPanel?.result?{records:formulaPanel.steps.map(s=>s.moves),cursor:formulaPanel.cursor}:manualMotion.serialize(),speed:()=>Number($('run-speed').value),running:on=>{playing=on;playEpoch++;},rewind:rewindManual,locked:()=>busy||animating||playing||formulaLocked,validate:()=>model.validate(encoded()),before:()=>invalidate(false,true),turn:animateStep,refresh:renderAll,persist:save,upcoming:()=>activeStep||((formulaPanel?.result)?formulaPanel.steps[formulaPanel.cursor]?.moves:hasPlan?steps[cursor]:null)});
   RouteLibrary.register('normal',()=>{const snapshot=saveData(),journal=hasPlan?{records:steps,cursor}:formulaPanel?.result?{records:formulaPanel.steps.map(s=>s.moves),cursor:formulaPanel.cursor}:manualMotion.serialize();snapshot.manualJournal=journal.records.length?journal:Array.isArray(history)&&history.length?{records:history.map(m=>[model.normalize(m)]),cursor:history.length}:journal;return {snapshot,meaningful:hasPlan||snapshot.manualJournal.records.length>0||!model.isSolved(encoded())};});
   renderSize();manualMotion.restore(savedManual);renderCenters();renderAll();HugeCubeApp.restoreSaved();
 })();
