@@ -5,7 +5,7 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
  try{
   browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4341');await page.locator('#route-auto-save').check();page.on('dialog',d=>d.accept());
   const read=key=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),library=async()=>(await read('cube-route-library-v1'))?.entries||[];
-  async function loadRoute(id){const loaded=page.waitForEvent('load');await page.locator('[data-route-load="'+id+'"]').click();await loaded;await page.waitForFunction(()=>window.SpecialPuzzleApp);}
+  async function loadRoute(id){const loaded=page.waitForEvent('load');await page.locator('[data-route-load="'+id+'"]').evaluate(e=>e.closest('details').open=true);await page.locator('[data-route-load="'+id+'"]').click();await loaded;await page.waitForFunction(()=>window.SpecialPuzzleApp);}
   async function front(prefix=''){await page.locator('[data-camera="前"]').nth(prefix?1:0).click();}
   async function stroke(dx=0,dy=45,prefix=''){
    const canvas=page.locator(prefix?'#huge-canvas':'#scene');await canvas.scrollIntoViewIfNeeded();const r=await canvas.boundingBox(),x=r.x+r.width/2,y=r.y+r.height*.49;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:6});await page.mouse.up();await page.waitForFunction(p=>!document.getElementById(p+'draw-turn').disabled,prefix);

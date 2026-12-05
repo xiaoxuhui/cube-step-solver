@@ -91,5 +91,5 @@
   for(const b of document.querySelectorAll('[data-mirror-order]'))b.onclick=()=>selectMirrorOrder(Number(b.dataset.mirrorOrder));
   let savedType='normal';try{savedType=localStorage.getItem('cube-puzzle-type')||'normal';}catch{}select(savedType,true);window.addEventListener('resize',()=>{if(type!=='normal')draw();});
   for(const kind of Object.keys(titles))RouteLibrary.register(kind,()=>{const snapshot=store.puzzles[kind];return snapshot?{snapshot,meaningful:snapshot.base.length>0||snapshot.records.length>0}:null;});
-  window.SpecialPuzzleApp={select,get type(){return type;},get model(){return model;},get locked(){return busy||playing;},snapshot:()=>type==='normal'?null:JSON.parse(JSON.stringify(current())),isSolved:()=>type!=='normal'&&model.isSolved(state)};
+  window.SpecialPuzzleApp={select,loadPath:moves=>{if(type==='normal'||busy||playing)throw Error('请先暂停运行，再加载路线。');const records=moves.map(m=>model.normalize(m)),base=trail();if(base.length>10000||records.length>10000)throw Error('路线超过 10000 步，请先导出并拆分。');const v=current();v.base=base;v.records=records;v.cursor=0;v.mode='manual';save();render();message('已按当前观看方向加载路线，使用原来的播放按钮执行。');},get type(){return type;},get model(){return model;},get locked(){return busy||playing;},snapshot:()=>type==='normal'?null:JSON.parse(JSON.stringify(current())),isSolved:()=>type!=='normal'&&model.isSolved(state)};
 })();
