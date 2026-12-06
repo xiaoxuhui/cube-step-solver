@@ -53,7 +53,12 @@
   function deduplicate(data){const entries=[],buckets=new Map(),ids=new Set(),context={};for(const item of data.entries){const key=pathKey(item),bucket=buckets.get(key)||[];if(bucket.some(existing=>sameRoute(existing,item,context)))continue;const e=clone(item);if(ids.has(e.id))e.id=(root.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));ids.add(e.id);entries.push(e);bucket.push(e);buckets.set(key,bucket);}return {version:1,entries};}
   function merge(first,second){return deduplicate({version:1,entries:[...first.entries,...second.entries]});}
   function removeExported(current,exported){const saved=new Set(exported.entries.map(e=>e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)));return {version:1,entries:current.entries.filter(e=>!saved.has(e.id+':'+e.kind+':'+signature(e.kind,e.snapshot)))};}
-  const api={key,validate,checkEntry,journal,describe,signature,pathKey,sameRoute,deduplicate,merge,removeExported};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
+  function parallelJournal(j,model){
+    if(!j||!Array.isArray(j.records)||!Number.isInteger(j.cursor)||j.cursor<0||j.cursor>j.records.length)throw Error('当前移动位置无效。');
+    const group=list=>(model.parallelGroups?model.parallelGroups(list.flat()):model.groups(list.flat())).map(g=>model.normalizeGroup?model.normalizeGroup(g):model.group(g)),done=group(j.records.slice(0,j.cursor)),remaining=group(j.records.slice(j.cursor));
+    return {records:[...done,...remaining],cursor:done.length};
+  }
+  const api={key,validate,checkEntry,journal,describe,signature,pathKey,sameRoute,deduplicate,merge,removeExported,parallelJournal};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
   if(!root.document)return;
   let library={version:1,entries:[]},readError=false;const providers=new Map(),autoKey='cube-route-auto-save-v1';
   const status=document.getElementById('route-library-status'),list=document.getElementById('route-library-list');
@@ -90,18 +95,32 @@
     }catch(error){if(before)for(const [k,v] of Object.entries(before)){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}note(error.message||'载入失败，当前路线未更改。',true);}
   }
   function sequence(entry){const j=journal(entry);if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
+  function convertParallel(){
+    if(locked()){note('请先暂停运行，等当前转动完成后再转换。',true);return;}
+    try{
+      if(readError)throw Error('路线库无法读取，请先导出存档保留原数据。');const active=current();if(!active||!['normal','huge'].includes(active.kind))throw Error('转换并行适用于按 X、Y、Z 轴转动的普通魔方和超大魔方。');
+      const j=journal(active);if(!j.records.length)throw Error('当前没有移动路线，请先手动转动或计算步骤。');
+      const model=active.kind==='normal'?root.CubeNormalFormulaAdapter.model():root.HugeCube.HugeCubeModel.restore(active.snapshot.state),next=parallelJournal(j,model);if(next.records.length>10000)throw Error('转换后超过 10000 组，请先拆分路线。');
+      const snapshot=clone(active.snapshot);snapshot.manualJournal=next;if(active.kind==='normal')snapshot.parallelEnabled=true;else snapshot.prefs={...snapshot.prefs,parallel:true};
+      const entries=[...library.entries],make=(data,conversion)=>checkEntry({id:root.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),createdAt:new Date().toISOString(),kind:active.kind,snapshot:clone(data),conversion});
+      for(const e of [make(active.snapshot,'before-parallel'),make(snapshot,'parallel')])if(!entries.some(old=>sameRoute(old,e)))entries.unshift(e);
+      const alreadyParallel=JSON.stringify(j)===JSON.stringify(next);write({version:1,entries});const saved=active.kind==='normal'?root.CubeNormalFormulaAdapter.useParallelJournal(next):root.HugeCubeApp.useParallelJournal(next);
+      note(saved===false?'转换前和并行路线均已保存，但当前回放状态自动保存失败；请导出存档。':alreadyParallel?'当前路线已符合并行分组，路线已保存；未重复入库。':`已保存转换前路线和并行路线：${j.records.length} 组 → ${next.records.length} 组。当前魔方和播放位置保持不变，继续使用原来的播放按钮。`,saved===false);
+    }catch(e){note(e.message,true);}
+  }
   function applyPath(id){if(locked()){note('请先暂停运行，等当前转动完成后再加载路线。',true);return;}try{const route=library.entries.find(e=>e.id===id),active=current();if(!route||!active)return;checkEntry(route);const records=root.RoutePlayback.mapRecords(route,active);if(!records.length)throw Error('这条路线没有移动步骤；可以使用“恢复保存的魔方”查看它的起始状态。');if(records.length>10000)throw Error('一次最多加载 10000 组移动，请先拆分这条路线。');if(autoEnabled()&&!sameRoute(active,route))archive(active.kind,active.snapshot);if(active.kind==='normal')root.CubeNormalFormulaAdapter.loadPath(records);else if(active.kind==='huge')root.HugeCubeApp.loadPath(records);else root.SpecialPuzzleApp.loadPath(records);note('已按当前观看方向加载 '+records.length+' '+(active.kind==='normal'||active.kind==='huge'?'组':'步')+'。魔方尚未转动，使用原来的上一步、下一步和运行按钮执行。');}catch(e){note(e.message,true);}}
   function render(){
     if(!list)return;document.getElementById('route-library-count').textContent=library.entries.length+' 条';list.replaceChildren();
     if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent=autoEnabled()?'路线库为空。离开或替换当前路线时会自动保存。':'路线库为空。自动入库已关闭，需要时可手动保存当前路线。';list.append(p);return;}
     for(const entry of library.entries){
-      const item=document.createElement('article');item.className='route-entry';item.dataset.routeId=entry.id;const title=document.createElement('h3');title.textContent=describe(entry);const j=journal(entry),summary=document.createElement('p');summary.className='hint';summary.textContent='完整路线 '+j.records.length+' 组 · 保存位置第 '+j.cursor+' 组';const time=document.createElement('p');time.className='route-time';time.textContent=new Date(entry.createdAt).toLocaleString('zh-CN',{hour12:false});
+      const item=document.createElement('article');item.className='route-entry';item.dataset.routeId=entry.id;const title=document.createElement('h3');title.textContent=describe(entry)+(entry.conversion==='parallel'?' · 并行路线':entry.conversion==='before-parallel'?' · 转换前路线':'');const j=journal(entry),summary=document.createElement('p');summary.className='hint';summary.textContent='完整路线 '+j.records.length+' 组 · 保存位置第 '+j.cursor+' 组';const time=document.createElement('p');time.className='route-time';time.textContent=new Date(entry.createdAt).toLocaleString('zh-CN',{hour12:false});
       const actions=document.createElement('div');actions.className='route-entry-actions';const watch=document.createElement('button');watch.className='secondary';watch.dataset.routeWatch=entry.id;watch.textContent='查看';watch.onclick=()=>root.RoutePlayback.open(entry);const apply=document.createElement('button');apply.className='primary';apply.dataset.routeApply=entry.id;apply.textContent='加载';apply.onclick=()=>applyPath(entry.id);const open=document.createElement('button');open.className='secondary';open.dataset.routeLoad=entry.id;open.textContent='恢复保存的魔方';open.onclick=()=>load(entry.id);const remove=document.createElement('button');remove.className='text-button';remove.textContent='删除';remove.onclick=()=>{if(!root.confirm('删除这条路线？请先导出存档保留备份。'))return;try{write({version:1,entries:library.entries.filter(e=>e.id!==entry.id)});note('该路线已删除，当前魔方未改变。');}catch(e){note(e.message,true);}};actions.append(watch,apply,remove);
       const details=document.createElement('details'),label=document.createElement('summary'),moves=document.createElement('p');label.textContent='完整步骤与原始存档';moves.className='route-sequence';details.append(label,moves,open);details.ontoggle=()=>{if(details.open)moves.textContent=sequence(entry)||'这条路线只保存了起始状态。';};item.append(title,summary,time,actions,details);list.append(item);
     }
   }
   function clearExported(raw){const exported=raw?validate(raw):{version:1,entries:[]},stored=localStorage.getItem(key),current=stored?validate(stored):{version:1,entries:[]},next=removeExported(current,exported),removed=current.entries.length-next.entries.length;write(next);note('已清空成功导出的 '+removed+' 条旧路线；当前魔方和移动记录保留。');return {removed,remaining:next.entries.length};}
-  Object.assign(api,{archive,load,applyPath,current,render,beforeLeave,autoEnabled,clearExported,register:(kind,getter)=>providers.set(kind,getter)});render();
+  Object.assign(api,{archive,load,applyPath,convertParallel,current,render,beforeLeave,autoEnabled,clearExported,register:(kind,getter)=>providers.set(kind,getter)});render();
+  document.getElementById('route-convert-parallel').onclick=convertParallel;
   const automatic=document.getElementById('route-auto-save');automatic.checked=autoEnabled();automatic.onchange=()=>{try{if(automatic.checked)localStorage.setItem(autoKey,'1');else localStorage.removeItem(autoKey);render();note(automatic.checked?'已开启自动保存旧路线。':'自动入库已关闭；当前魔方和回放位置仍会自动保存。');}catch{automatic.checked=autoEnabled();note('设置未能保存，请清理不需要的路线后重试。',true);}};
   document.getElementById('route-save-current').onclick=()=>{if(locked()){note('请先暂停运行，等当前转动完成后再保存路线。',true);return;}try{const active=current();if(active)archive(active.kind,active.snapshot);}catch(e){note(e.message,true);}};
   document.getElementById('route-merge-duplicates').onclick=()=>{try{const raw=localStorage.getItem(key),stored=raw?validate(raw):{version:1,entries:[]},next=deduplicate(stored),removed=stored.entries.length-next.entries.length;write(next);note('已合并 '+removed+' 条重复路线，不同起点和不同分支均保留。');}catch(e){note(e.message,true);}};
