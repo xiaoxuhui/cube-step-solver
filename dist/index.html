@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131c">
   <meta name="description" content="设置 X、Y、Z 方向格数，随机魔方和随机涂黑，跟随每一步旋转还原非黑色格子。">
   <title>魔方一步步 · 多尺寸魔方</title>
-  <link rel="stylesheet" href="style.css?v=route-video1">
+  <link rel="stylesheet" href="style.css?v=block1">
   <link rel="stylesheet" href="puzzle-types.css?v=routeopt1">
   <script src="vendor/cube.js" defer></script>
   <script src="core.js?v=allblack1" defer></script>
@@ -28,6 +28,8 @@
   <script src="app.js?v=parallel-convert1" defer></script>
   <script src="puzzle-types.js?v=route-video1" defer></script>
   <script src="formula-input.js?v=space-formula1" defer></script>
+  <script src="block-model.js?v=block1" defer></script>
+  <script src="block-ui.js?v=block1" defer></script>
   <script src="backup.js?v=direct-paint1" defer></script>
 </head>
 <body>
@@ -81,6 +83,15 @@
     </div>
     </div>
     <section id="special-workbench" hidden aria-label="异形魔方操作区"></section>
+    <section id="block-blueprint" class="panel block-blueprint" aria-label="积木图纸与教程">
+      <div class="panel-heading"><h2>积木图纸／教程</h2><button id="blocks-convert" class="primary" type="button">转换当前魔方为积木图纸</button></div>
+      <p class="hint">从当前外形与贴色生成独立零件、爆炸图及逐层搭建教程。用于固定外形摆搭，不含可转动魔方的轴芯、卡扣或连接件设计。</p><p id="blocks-status" class="status" role="status" aria-live="polite"></p>
+      <div id="blocks-workspace" hidden><p id="blocks-materials" class="hint"></p><div class="blocks-tools"><label>每积木单位长度 mm<input id="blocks-unit" type="number" min="0.1" max="1000" step="0.1" value="20"></label><label>爆炸间距<input id="blocks-explode" type="range" min="0" max="1.5" step="0.05" value="0"></label><button id="blocks-json" class="secondary">导出积木图纸 JSON</button><button id="blocks-html" class="secondary">导出可打印教程 HTML</button><button id="blocks-import" class="secondary">导入积木图纸</button><input id="blocks-file" type="file" accept=".json,application/json" hidden></div>
+      <canvas id="blocks-canvas" aria-label="独立积木三维模型，可拖动查看"></canvas><p class="hint">拖动调整观看方向。爆炸图和教程均复用同一份实体块数据。</p>
+      <section id="blocks-deform" class="blocks-deform"><h3>积木几何变形演示</h3><p class="hint">按当前积木位置选层，转动时保留每块的尺寸与朝向，并检查切面和重叠；这不等同于真实魔方的内部转动机构。操作不会修改原魔方。</p><div class="blocks-tools"><label>转动轴<select id="blocks-axis"><option>X</option><option>Y</option><option>Z</option></select></label><label>当前层<select id="blocks-layer"></select></label><label>角度<select id="blocks-turn"><option value="1">顺时针 90°</option><option value="-1">逆时针 90°</option><option value="2">180°</option></select></label><button id="blocks-apply" class="primary">转动这一层</button><button id="blocks-undo" class="secondary">撤销积木移动</button><button id="blocks-redo" class="secondary">重做积木移动</button><button id="blocks-reset" class="secondary">重置积木模型</button></div><p id="blocks-move-count" class="hint"></p></section>
+      <section id="blocks-sample-tools" hidden><h3>超大尺寸分层模板</h3><p class="hint">超过 4096 块时使用参数化图纸，不展开天文数量的零件。输入从 1 开始的坐标，可查询任意局部；JSON 保留完整尺寸和配色来源。</p><div class="blocks-tools"><label>X 起始<input id="blocks-sample-x" type="number" min="1" step="1" value="1"></label><label>Y 层<input id="blocks-sample-y" type="number" min="1" step="1" value="1"></label><label>Z 起始<input id="blocks-sample-z" type="number" min="1" step="1" value="1"></label><button id="blocks-sample-query" class="secondary">查询局部图纸</button></div><p id="blocks-sample-info" class="hint"></p></section>
+      <div class="blocks-tutorial"><h3>逐层搭建教程</h3><p id="blocks-step" class="tag"></p><p id="blocks-instruction" class="hint"></p><div class="blocks-tools"><button id="blocks-start" class="secondary">从第一层开始</button><button id="blocks-prev" class="secondary">教程上一步</button><button id="blocks-next" class="primary">教程下一步</button><button id="blocks-full" class="secondary">展示完整模型</button></div><div id="blocks-plan" class="blocks-plan"></div><p class="hint">俯视定位图：X 向右、Z 向上；编号与零件表对应。单位尺寸及坐标以 mm 计，颜色面标记见图纸 JSON。</p><div class="blocks-table-wrap"><table><thead><tr><th>零件编号</th><th>尺寸 mm</th><th>中心坐标 X,Y,Z mm</th><th>面颜色</th></tr></thead><tbody id="blocks-parts"></tbody></table></div><p id="blocks-part-limit" class="hint"></p></div></div>
+    </section>
     <section id="formula-move-input" class="panel manual-colors" aria-label="输入公式移动"><h2>输入公式移动</h2><p>指令之间必须有空格，例如 <code>R U R' U'</code>，不能写成 <code>RU</code>。加载按当前观看方向确定前后左右，不会立即转动。</p><textarea id="formula-move-text" rows="3" maxlength="200000" spellcheck="false" aria-label="公式移动输入" placeholder="R U R' U'"></textarea><button id="formula-move-load" class="primary" type="button">加载公式移动</button><p id="formula-move-status" class="status" role="status" aria-live="polite"></p><details><summary>支持的指令</summary><p>普通魔方：R L U D F B，后接 ' 为逆时针，2 为半圈；2R 为从右数第二层，Rw／r 为右侧两层，3Rw 为右侧三层；x y z 为整体转动；M E S 为奇数尺寸的正中层。镜面魔方支持外层指令。五魔方使用 F1 至 F12，金字塔使用 U L R B 和 u l r b。每条指令之间都必须有空格。</p></details></section>
     <section id="route-library" class="panel route-library" aria-labelledby="route-library-title"><div class="panel-heading"><h2 id="route-library-title">路线库</h2><div class="route-library-tools"><button id="backup-export-clear" class="secondary" type="button">导出并清空路线库</button><span id="route-library-count" class="tag">0 条</span></div></div><div class="route-library-options"><label class="animation-control"><input id="route-auto-save" type="checkbox">自动保存旧路线到路线库</label><div class="route-maintenance"><button id="route-save-current" class="secondary" type="button">加入当前路径</button><button id="route-convert-parallel" class="secondary" type="button">转换为并行并保存</button><button id="route-merge-duplicates" class="secondary" type="button">合并重复路线</button><button id="route-clear-all" class="text-button" type="button">清空路线库</button></div></div><p class="hint">“加入当前路径”保存整条移动路线；“查看”回放保存的录像；“加载”按当前观看方向将整条路线加载到当前魔方，用原来的播放按钮执行。“转换为并行并保存”会保留转换前路线，并保存合并后的并行路线。自动入库默认关闭，导出包含已保存路线。</p><p id="route-library-status" class="status" role="status" aria-live="polite"></p><button id="backup-clear-verify" class="secondary" type="button" hidden>选择刚导出的文件并清空路线库</button><input id="backup-clear-file" type="file" accept="application/json,.json" hidden><div id="route-library-list" class="route-library-list"></div></section>
     <section class="panel" aria-label="存档备份"><h2>存档备份</h2><button id="backup-export" type="button">导出存档</button> <label>导入存档 <input id="backup-import" type="file" accept="application/json,.json"></label><p id="backup-status" role="status" aria-live="polite"></p></section>
