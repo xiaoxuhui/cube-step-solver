@@ -20,6 +20,10 @@
 
 公式按钮位于原来普通还原按钮的同一组。一阶只按 x/y/z 整体转向；二阶改为真正的 Ortega 面先法：第一 D 面 → U 面 OLL → PBL 双层置换，不再借用三阶 CFOP，也不读取打乱记录。第一面状态表覆盖 5670 种位置／朝向模式，OLL 覆盖 27 种定向，PBL 覆盖 576 种双层排列；按当前图案选择标准公式，显示公式名称与实际转动记号。参考 [J Perm 的 Ortega 教程](https://jperm.net/2x2/faster)、[PBL](https://jperm.net/algs/2x2/pbl) 和 [Erik Akkersdijk 的公式表](https://www.kungfoomanchu.com/guides/custom/erik-akkersdijk-2x2x2-speedcubing-guide.pdf)。三阶 CFOP 仍采用固定版本 rubiks-cube-solver 1.2.0。
 
+“求解方法”可切换独立层先法。二阶先完成包含侧色的完整底层，再顶层角定向与换位；三阶为底十字、底角、中层棱、顶十字、顶角定向、顶角换位、顶棱换位。通过基础转动、插角、送棱、小鱼、角换位和三棱循环的状态表选公式；不调用 CFOP／Ortega 或逆放打乱记录。三阶各阶段覆盖 190080／136080／26880／8／27／24／12 种目标状态，二阶对应 136080／27／24。基础步骤参考 [GAN 层先教程](https://www.gancube.cn/layer-by-layer-guide-of-gancube/) 与 [CubeSkills 初级教程](https://www.cubeskills.com/uploads/pdf/tutorials/the-beginners-method-for-solving-the-rubiks-cube.pdf)。
+
+4–200 阶提供本项目的“扩展层先（交换子）”，不是传统四／五阶层先教程的逐式实现：先用独立层先算法处理角块与奇数阶中棱骨架，预处理翼棱轨道奇偶性，再按 Y 从底到顶逐层归位中心与翼棱。各层使用纯三循环交换子；已完成层在公式阶段结束时保持，准备阶段后重建中心匹配，防止奇偶预处理改变中心排列而导致失配。它复用三循环构造工具，不先合完全部中心／棱再转三阶 CFOP。每层及最终方案均正向验证，首次满足非黑色目标即停止。高阶黑格需要可验证记录补全；构造和验证各有 30 秒／100000 次转动预算，超限拒绝未验证方案，200 阶以上暂不支持此方法。参考 [Heise 的交换子原理](https://www.ryanheise.com/cube/commutators.html)。`node --test test-layer-first.cjs` 检查独立状态、层目标和下层保护，`node qa-layer-first.cjs` 检查真实 worker、串行／并行、播放／撤销／重置、方法保存与旧方法兼容及手机布局。
+
 4–200 阶接入构造式降阶法：先对齐奇数阶正中心，再用中心三循环交换子逐轨道归位中心；之后用翼棱三循环合棱，保持已完成的中心，必要时使用单棱翻转公式调整翼棱轨道奇偶性。偶数阶的 OLL/PLL 奇偶特例经验证后处理，再执行三阶 CFOP。所有三循环按当前色块匹配，不读取打乱记录来生成逆序步骤；黑格输入仅在有一致记录时用其补全未指定颜色，之后仍执行相同的降阶算法。优先直接识别一、两步可归位的基本图案，首次达到目标即停止，不保证最短解。
 
 中心交换子采用 `[A, U B U']`，翼棱采用 `[A, U L U']` 及合法设置步的共轭；逐轨道检查纯三循环并枚举设置步，分别覆盖 4048 种中心三循环与 3520 种不同棱组的翼棱三循环。含同组双翼的三循环用三个可实现交换子组合。参考 [Ryan Heise 的交换子说明](https://www.ryanheise.com/cube/commutators.html)、[CubeSkills 四阶降阶教程](https://www.cubeskills.com/uploads/pdf/tutorials/beginners-method-for-solving-the-4x4-cube.pdf) 和 [J Perm 四阶教程](https://jperm.net/4x4)。每个阶段和最终方案均按原始颜色正向验证。
