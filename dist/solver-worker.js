@@ -1,6 +1,6 @@
 importScripts('vendor/cube.js', 'vendor/solve.js', 'core.js?v=allblack1');
 importScripts('cuboid.js?v=editable-centers1');
-importScripts('huge-model.js?v=editable-centers1','vendor/cfop.js','pocket-formula.js?v=trueformulas1','reduction.js?v=lbl1','formula-solver.js?v=reduction2','layer-first.js?v=lbl1');
+importScripts('huge-model.js?v=editable-centers1','vendor/cfop.js','pocket-formula.js?v=trueformulas1','reduction.js?v=outward1','formula-solver.js?v=reduction2','layer-first.js?v=outward1','layer-cycles.js?v=outward1','layer-outward.js?v=outward1');
 let initialized=false;
 self.onmessage=event=>{
   const {text,id,dimensions=[3,3,3],history}=event.data;

@@ -30,11 +30,10 @@
  function plan(model,input,history,options={}){
    const n=model.dims[0],r=n-1;if(n<4||model.dims.some(d=>d!==n))throw Error('降阶法需要四阶或更高的正方体。');
    const began=Date.now(),limit=100000;let state=[...input],turnCount=0,formulaId=0;
-   const layered=!!options.layered,jobs=[];let targetStage=null;
    const stages=[{key:'orientation',label:'降阶 · 对齐中心朝向',actions:[]},{key:'centers',label:'降阶 · 中心三循环',actions:[]},{key:'edges',label:'降阶 · 合棱与翼棱三循环',actions:[]}];
    if(state.includes('*')){if(!Array.isArray(history))throw Error('当前高阶降阶计算需要完整颜色，或可验证的转动记录来补全被忽略的颜色。');let known=model.solved;for(let i=0;i<history.length;i++){known=model.apply(known,history[i]);if(i%256===255)guard();}if(state.some((c,i)=>c!=='*'&&c!==known[i]))throw Error('填色与记录不一致，不能补全高阶色块。');state=state.map((c,i)=>c==='*'?known[i]:c);}
    function guard(){if(turnCount>limit||Date.now()-began>30000)throw Error('当前状态的降阶公式超出本次计算预算，未输出未经验证的方案。');}
-   function emit(stage,word,name){if(targetStage)stage=targetStage;const id=formulaId++;for(const m of word){stage.actions.push({token:notation(m,n),moves:[{...m}],formulaName:name,formulaId:id});turnCount++;}guard();}
+   function emit(stage,word,name){const id=formulaId++;for(const m of word){stage.actions.push({token:notation(m,n),moves:[{...m}],formulaName:name,formulaId:id});turnCount++;}guard();}
    function apply(word){let text=state.join('');for(const m of word)text=model.apply(text,m);state=[...text];}
    if(n%2){const three=new CuboidModel(),draft=Array(54).fill('*');faces.forEach((f,i)=>draft[i*9+4]=state[model.offsets[f]+Math.floor(n/2)*n+Math.floor(n/2)]);let frame=null;
      for(const candidate of three.centerFrames()){let text=draft.join('');for(const m of candidate.moves)text=three.apply(text,m);if(faces.every((f,i)=>text[i*9+4]===f)){frame=candidate;break;}}
@@ -42,15 +41,15 @@
      for(const m of frame.moves){const group=Array.from({length:n},(_,layer)=>({...m,layer}));stages[0].actions.push({token:m.axis.toLowerCase()+(m.turns===2?'2':m.turns<0?"'":''),moves:group,formulaName:'整体朝向',formulaId:formulaId++});apply(group);turnCount+=n;}
    }
    const seenCenters=new Set();
-   function relocate(ids,labels,cat,wing=false,only=null){
-     const labelsNow=labels;
+   function relocate(ids,labels,cat,wing=false){
+     const labelsNow=[...labels];
      function effect(tuple){const [a,b,c]=tuple,ia=ids[a],ib=ids[b],ic=ids[c];[state[ia],state[ib],state[ic]]=[state[ic],state[ia],state[ib]];if(wing){const oa=other(ia),ob=other(ib),oc=other(ic);[state[oa],state[ob],state[oc]]=[state[oc],state[oa],state[ob]];}[labelsNow[a],labelsNow[b],labelsNow[c]]=[labelsNow[c],labelsNow[a],labelsNow[b]];}
      function groupId(i){const p=model.cells[ids[i]].p;return p.map(x=>Math.abs(x)===r?String(x):'_').join(',');}
-     for(const i of only||Array.from({length:24},(_,i)=>i)){if(labelsNow[i]===i)continue;const j=labelsNow.indexOf(i),double=labelsNow.indexOf(j),k=double!==i&&double!==j?double:labelsNow.findIndex((v,p)=>p!==i&&p!==j&&v!==p);if(k<0)throw Error('三循环奇偶校验失败。');const desired=[j,i,k];let word=cat.word(desired);
+     for(let i=0;i<24;i++){if(labelsNow[i]===i)continue;const j=labelsNow.indexOf(i),double=labelsNow.indexOf(j),k=double!==i&&double!==j?double:labelsNow.findIndex((v,p)=>p!==i&&p!==j&&v!==p);if(k<0)throw Error('三循环奇偶校验失败。');const desired=[j,i,k];let word=cat.word(desired);
        if(!word&&wing){let tuple=desired;for(let q=0;q<3;q++){const t=[desired[q],desired[(q+1)%3],desired[(q+2)%3]];if(groupId(t[0])===groupId(t[1])){tuple=t;break;}}const [a,b,c]=tuple;
          let found=null;for(let d=0;d<24&&!found;d++)for(let e=0;e<24&&!found;e++){if([a,b,c].includes(d)||[a,b,c,d].includes(e))continue;const q=cat.word([d,b,e]),middle=cat.word([a,d,c]);if(q&&middle)found=[...inverse(q),...middle,...q];}word=found;
        }
-       if(!word)throw Error('没有找到适用的三循环公式。');emit(stages[wing?2:1],word,layered?(wing?'层内翼棱 · 纯三循环交换子':'层内中心 · 纯三循环交换子'):(wing?'合棱 · 翼棱三循环交换子':'中心 · 三循环交换子'));effect(desired);
+       if(!word)throw Error('没有找到适用的三循环公式。');emit(stages[wing?2:1],word,wing?'合棱 · 翼棱三循环交换子':'中心 · 三循环交换子');effect(desired);
      }
    }
    function other(index){const g=model.cells[index],normal=g.p.map((v,a)=>g.n[a]===0&&Math.abs(v)===r?Math.sign(v):0);return model.positions.get(key(g.p,normal));}
@@ -63,24 +62,17 @@
      if(labels.every((v,i)=>v===i))continue;
      const seed=model.cells[index],a={axis:'X',layer:(seed.p[0]+r)/2,turns:1};let base=null;
      for(const q of [1,-1]){const b={axis:'X',layer:((-q*seed.p[2])+r)/2,turns:1};if(a.layer===b.layer)continue;const u=model.normalize(q===1?'U':"U'"),left=[a],right=[u,b,{...u,turns:-u.turns}];base=[...left,...right,...inverse(left),...inverse(right)];break;}
-     if(!base)throw Error('无法构造当前中心轨道的交换子。');const cat=catalogue(model,ids,base,false);if(layered)jobs.push({ids,labels,cat,wing:false});else relocate(ids,labels,cat);guard();
+     if(!base)throw Error('无法构造当前中心轨道的交换子。');const cat=catalogue(model,ids,base,false);relocate(ids,labels,cat);guard();
    }
-   if(!layered)for(const g of model.cells)if(g.p.filter(x=>Math.abs(x)===r).length===1&&state[model.offsets[g.face]+g.index]!==g.face)throw Error('中心阶段未通过验证。');
+   for(const g of model.cells)if(g.p.filter(x=>Math.abs(x)===r).length===1&&state[model.offsets[g.face]+g.index]!==g.face)throw Error('中心阶段未通过验证。');
    const seenWings=new Set();
    function pureOll(distance){const right=(r+distance)/2,left=(r-distance)/2,parts="r2 B2 U2 l U2 r' U2 r U2 F2 r F2 l' B2 r2".split(' ');return parts.map(t=>t[0]===t[0].toLowerCase()?{axis:'X',layer:t[0]==='r'?right:left,turns:(t.endsWith('2')?2:t.endsWith("'")?-1:1)*(t[0]==='r'?1:-1)}:model.normalize(t));}
    for(let col=1;col<n-1;col++){
      const index=model.offsets.U+col,g=model.cells[index],distance=Math.abs(g.p[0]);if(!distance||seenWings.has(distance))continue;seenWings.add(distance);const ids=orbit(model,index);if(ids.length!==24)throw Error('翼棱轨道大小无效。');
-     const goal=ids.map(i=>{const g=model.cells[i],o=other(i);if(!(n%2))return g.face+model.cells[o].face;const p=g.p.map(v=>Math.abs(v)===r?v:0),a=model.positions.get(key(p,g.n)),b=model.positions.get(key(p,model.cells[o].n));return state[a]+state[b];}),target=new Map(goal.map((v,i)=>[v,i]));if(target.size!==24)throw Error('中棱颜色不合法，无法匹配合棱目标。');
+     const goal=ids.map(i=>{const g=model.cells[i],o=other(i);if(options.wingGoalFaces||!(n%2))return g.face+model.cells[o].face;const p=g.p.map(v=>Math.abs(v)===r?v:0),a=model.positions.get(key(p,g.n)),b=model.positions.get(key(p,model.cells[o].n));return state[a]+state[b];}),target=new Map(goal.map((v,i)=>[v,i]));if(target.size!==24)throw Error('中棱颜色不合法，无法匹配合棱目标。');
      const getLabels=()=>{const values=ids.map(i=>target.get(state[i]+state[other(i)]));if(new Set(values).size!==24||values.some(i=>i===undefined))throw Error('翼棱颜色或方向不合法。');return values;};let labels=getLabels();
-     if(parity(labels)){const word=pureOll(distance);emit(stages[2],word,layered?'层先准备 · 翼棱轨道奇偶修正':'合棱 · 单棱翻转公式（轨道奇偶修正）');apply(word);labels=getLabels();if(parity(labels))throw Error('翼棱奇偶修正未通过验证。');}
-     if(labels.every((v,i)=>v===i))continue;const a={axis:'X',layer:(g.p[0]+r)/2,turns:1},b=[model.normalize('U'),model.normalize('L'),model.normalize("U'")],base=[a,...b,...inverse([a]),...inverse(b)],cat=catalogue(model,ids,base,true);if(layered)jobs.push({ids,labels,cat,wing:true});else relocate(ids,labels,cat,true);guard();
-   }
-   if(layered){
-     stages[0].label='扩展层先准备 · 中心朝向';stages[2].label='扩展层先准备 · 翼棱奇偶修正';
-     // Parity preparation can permute centre positions within a face. Rebuild
-     // centre labels after every preparation move, before protecting layers.
-     for(const job of jobs){if(job.wing)continue;const ids=job.ids,buckets=new Map();for(let i=0;i<24;i++){const f=model.cells[ids[i]].face;if(!buckets.has(f))buckets.set(f,[]);buckets.get(f).push(i);}const labels=Array(24).fill(-1);for(let i=0;i<24;i++){const bucket=buckets.get(state[ids[i]]),own=bucket?.indexOf(i);if(own>=0){labels[i]=i;bucket.splice(own,1);}}for(let i=0;i<24;i++)if(labels[i]<0){const bucket=buckets.get(state[ids[i]]);if(!bucket?.length)throw Error('层先中心轨道颜色数量无效。');labels[i]=bucket.shift();}if(parity(labels)){let pair=null,best=3;for(let i=0;i<24;i++)for(let j=i+1;j<24;j++)if(state[ids[i]]===state[ids[j]]){const score=Number(labels[i]===i)+Number(labels[j]===j);if(score<best){best=score;pair=[i,j];}}[labels[pair[0]],labels[pair[1]]]=[labels[pair[1]],labels[pair[0]]];}job.labels=labels;}
-     for(let layer=0;layer<n;layer++){const coordinate=2*layer-r,stage={key:'layer-'+(layer+1),label:'扩展层先 · 第 '+(layer+1)+' / '+n+' 层（自底向上）',actions:[]};targetStage=stage;for(const job of jobs){const targets=job.ids.map((id,i)=>model.cells[id].p[1]===coordinate?i:-1).filter(i=>i>=0);relocate(job.ids,job.labels,job.cat,job.wing,targets);}for(let i=0;i<state.length;i++)if(model.cells[i].p[1]<=coordinate&&state[i]!==model.cells[i].face)throw Error('扩展层先的已完成层未通过验证：n='+n+' layer='+layer+' '+model.cells[i].face+' '+model.cells[i].p+' got='+state[i]);stages.push(stage);guard();}targetStage=null;
+     if(parity(labels)){const word=pureOll(distance);emit(stages[2],word,'合棱 · 单棱翻转公式（轨道奇偶修正）');apply(word);labels=getLabels();if(parity(labels))throw Error('翼棱奇偶修正未通过验证。');}
+     if(labels.every((v,i)=>v===i))continue;const a={axis:'X',layer:(g.p[0]+r)/2,turns:1},b=[model.normalize('U'),model.normalize('L'),model.normalize("U'")],base=[a,...b,...inverse([a]),...inverse(b)],cat=catalogue(model,ids,base,true);relocate(ids,labels,cat,true);guard();
    }
    const reduced=state.join('');return {stages:stages.filter(s=>s.actions.length),text:reduced,turnCount};
  }
@@ -95,5 +87,5 @@
    else{const inner=Array.from({length:n/2-1},(_,i)=>({axis:'X',layer:n/2+i,turns:2})),wide=Array.from({length:n/2},(_,i)=>({axis:'Y',layer:n/2+i,turns:2})),u=[model.normalize('U2')];for(const group of [inner,u,inner,wide,inner,wide,u])add(group,group===inner?(n===4?'2R2':`2-${n/2}Rw2`):group===wide?(n===4?'Uw2':`${n/2}Uw2`):'U2','PLL 奇偶特例 · 对棱交换');}
    return {key:'parity-'+kind,label:`降阶 · ${kind.toUpperCase()} 奇偶特例`,actions};
  }
- const api={plan,orbit,parity,notation,basic,parityStage};if(node)module.exports=api;root.Reduction=api;
+ const api={plan,orbit,parity,notation,basic,parityStage,cycleTools:{catalogue,inverse,key}};if(node)module.exports=api;root.Reduction=api;
 })(typeof self!=='undefined'?self:globalThis);
