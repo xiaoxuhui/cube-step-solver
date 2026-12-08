@@ -11,6 +11,6 @@ function verify(n,words){const m=new CuboidModel([n,n,n]),r=n-1;let text=m.solve
   if(stage.completedLayer){lastLayer=stage.completedLayer;protect(g=>g.p[1]<=2*(lastLayer-1)-r);}
  }assert(m.isSolved(text));return result;
 }
-test('pure piece tables cover bottom corners/cross, middle, and oriented top 3-cycles',()=>{assert.deepEqual(Object.fromEntries(Object.entries(C.prepare()).map(([k,v])=>[k,v.size])),{cross:190080,bottomCorners:136080,middle:26880,topCorners:324,topEdges:96});for(const n of [5,7,9])assert(C.edgeBody(n).length>0);});
+test('pure piece tables cover bottom corners/cross, middle, top position and paired orientation',()=>{assert.deepEqual(Object.fromEntries(Object.entries(C.prepare()).map(([k,v])=>[k,v.size])),{cross:190080,bottomCorners:136080,middle:26880,topCorners:324,topEdges:96,topCornerPositions:12,topCornerTwists:27});for(const n of [5,7,9])assert.equal(C.edgeBody(n).length,10);});
 test('4 through 12: centre rings, outline, corners, next layer; every macro preserves finished targets',()=>{for(const n of [4,5,6,7,8,9,10,11,12])for(let j=0;j<6;j++){const words=Array.from({length:25},()=>({axis:['X','Y','Z'][Math.floor(rand()*3)],layer:Math.floor(rand()*n),turns:[1,-1,2][Math.floor(rand()*3)]}));verify(n,words);}});
 test('20 and 40 follow the same goals without a global skeleton stage',()=>{for(const n of [20,40])verify(n,['R','U',{axis:'X',layer:1,turns:-1},{axis:'Z',layer:n-2,turns:1}]);});
