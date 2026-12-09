@@ -103,7 +103,7 @@
       }
     }
   }
-  LargeCubeView.buildPatches=buildPatches;LargeCubeView.rotate=rotate;LargeCubeView.triangleTransform=triangleTransform;
+  LargeCubeView.buildPatches=buildPatches;LargeCubeView.rotate=rotate;LargeCubeView.triangleTransform=triangleTransform;LargeCubeView.drawTriangle=drawTriangle;
   root.LargeCubeView=LargeCubeView;
   if(typeof module!=='undefined')module.exports={LargeCubeView};
 })(typeof self!=='undefined'?self:globalThis);

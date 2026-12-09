@@ -38,7 +38,7 @@
         if(Array.isArray(v.history)&&model.knownSolution(encoded(),v.history)!==null)history=v.history;
         if(Number.isInteger(v.scrambleCount)&&v.scrambleCount>=0&&v.scrambleCount<=10000)scrambleCount=v.scrambleCount;
         if(Number.isInteger(v.blackPercent)&&v.blackPercent>=0&&v.blackPercent<=100)$('black-percent').value=v.blackPercent;
-        if(Number.isFinite(v.speed)&&v.speed>=.5&&v.speed<=120)$('run-speed').value=v.speed;
+        if(Number.isFinite(v.speed)&&v.speed>=.5&&v.speed<=Playback.MAX_SPEED)$('run-speed').value=v.speed;
         if(typeof v.animationEnabled==='boolean')$('animation-enabled').checked=v.animationEnabled;
         if(typeof v.parallelEnabled==='boolean')$('parallel-enabled').checked=v.parallelEnabled;
       }
@@ -231,7 +231,7 @@
   };
   $('solve-parallel').onclick=()=>{$('parallel-enabled').checked=true;save();return $('solve').onclick();};
   async function animateStep(step,options={}){
-    const groupMoves=model.normalizeGroup(step),text=encoded(),infos=groupMoves.map(move=>model.describe(move)),animate=options.animate??$('animation-enabled').checked;
+    const groupMoves=model.normalizeGroup(step),text=encoded(),infos=groupMoves.map(move=>model.describe(move)),animate=(options.animate??$('animation-enabled').checked)&&Playback.animate(options.speed??Number($('run-speed').value));
     if(!groupMoves.length)return;
     if(animate&&isLarge()){
       const affected=NetMotion.planTransfers(model,groupMoves).faces;
@@ -280,10 +280,10 @@
     while(playing&&epoch===playEpoch&&cursor<steps.length){
       const now=performance.now(),interval=1000/Number($('run-speed').value);
       if(now<nextStepAt){await new Promise(resolve=>setTimeout(resolve,Math.min(16,nextStepAt-now)));continue;}
-      if($('animation-enabled').checked){await stepForward();nextStepAt=now+interval;}
+      if($('animation-enabled').checked&&Playback.animate($('run-speed').value)){await stepForward();nextStepAt=now+interval;}
       else{
-        const count=Math.min(12,steps.length-cursor,Math.floor((now-nextStepAt)/interval)+1);let state=encoded();
-        for(let n=0;n<count;n++){const group=steps[cursor++];state=model.applyGroup(state,group);rotateIgnored(group);for(const move of group)appendHistory(move);}
+        const wanted=Playback.count($('run-speed').value,now,nextStepAt,steps.length-cursor),deadline=performance.now()+Playback.FRAME_MS;let count=0,state=encoded();
+        while(count<wanted){const group=steps[cursor++];state=model.applyGroup(state,group);rotateIgnored(group);for(const move of group)appendHistory(move);count++;if(performance.now()>=deadline)break;}
         fromPattern(state,true);nextStepAt+=count*interval;if(nextStepAt<now-250)nextStepAt=now-250;
         if(cursor===steps.length){playing=false;playEpoch++;status(model.isSolved(encoded())?(stickers.includes('k')?'还原完成！所有非黑色格子都已归位，黑色格子忽略。':'还原完成！六个面都已同色。'):'原步骤已执行完；当前颜色尚未归位，可重新计算。',model.isSolved(encoded())?'success':'');}
         renderAll();await new Promise(resolve=>setTimeout(resolve,0));
@@ -296,7 +296,7 @@
   $('run-speed').oninput=()=>{$('speed-value').textContent=$('run-speed').value+($('parallel-enabled').checked?' 组/秒':' 步/秒');$('run-speed-number').value=$('run-speed').value;save();};
   $('run-speed-number').onchange=()=>{
     const value=Number($('run-speed-number').value);
-    if(!Number.isFinite(value)||value<.5||value>120){$('run-speed-number').value=$('run-speed').value;status('速度必须是 0.5 到 120 步/秒。','error');return;}
+    if(!Number.isFinite(value)||value<.5||value>Playback.MAX_SPEED){$('run-speed-number').value=$('run-speed').value;status('速度需在 0.5 到 9,007,199,254,740,991 之间，也可点不限速。','error');return;}
     $('run-speed').value=Math.round(value*2)/2;$('run-speed').dispatchEvent(new Event('input'));
   };
   $('animation-enabled').onchange=save;
@@ -319,9 +319,9 @@
   $('scene').onpointerup=$('scene').onpointercancel=()=>{pointer=null;save();};
   $('scene').addEventListener('wheel',e=>{e.preventDefault();view.scale=Math.max(.65,Math.min(1.3,view.scale-e.deltaY*.001));applyView();save();},{passive:false});
   formulaPanel=new FormulaPanel($('formula-panel'));window.cubeFormulaPanel=formulaPanel;
-  window.CubeNormalFormulaAdapter={ui:{actions:$('solve').closest('.solve-actions'),body:$('normal-playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(busy||playing||animating)throw Error('请先暂停当前运行。');model.validate(encoded());},input:()=>({text:encoded(),dimensions:model.dims,history}),snapshot,restore:data=>{stickers=[...data.stickers];restoreIgnored(data.ignoredColors);history=data.history?data.history.map(m=>({...m})):null;},enter:()=>invalidate(true),active:on=>{manualMotion?.place(on?$('formula-panel').querySelector('.step-top'):undefined);$('normal-playback').hidden=on;$('status').hidden=on;$('formula-status').hidden=!on;document.querySelector('.net-view-controls').hidden=on;},lock:on=>{const changed=formulaLocked!==on;formulaLocked=on;if(changed&&!animating){renderPalette();renderNet();}updateSteps();},refresh:renderAll,turn:animateStep,isSolved:()=>model.isSolved(encoded()),apply:groups=>{let state=encoded(),executed=0;for(const group of groups){if(model.isSolved(state))break;state=model.applyGroup(state,group);rotateIgnored(group);executed++;for(const m of group)appendHistory(m);}fromPattern(state,true);renderAll();return executed;},speed:()=>Number($('run-speed').value),animation:()=>$('animation-enabled').checked};
+  window.CubeNormalFormulaAdapter={ui:{actions:$('solve').closest('.solve-actions'),body:$('normal-playback'),status:$('status')},dimensions:()=>model.dims,model:()=>model,validate:()=>{if(busy||playing||animating)throw Error('请先暂停当前运行。');model.validate(encoded());},input:()=>({text:encoded(),dimensions:model.dims,history}),snapshot,restore:data=>{stickers=[...data.stickers];restoreIgnored(data.ignoredColors);history=data.history?data.history.map(m=>({...m})):null;},enter:()=>invalidate(true),active:on=>{manualMotion?.place(on?$('formula-panel').querySelector('.step-top'):undefined);$('normal-playback').hidden=on;$('status').hidden=on;$('formula-status').hidden=!on;document.querySelector('.net-view-controls').hidden=on;},lock:on=>{const changed=formulaLocked!==on;formulaLocked=on;if(changed&&!animating){renderPalette();renderNet();}updateSteps();},refresh:renderAll,turn:animateStep,isSolved:()=>model.isSolved(encoded()),apply:groups=>{const deadline=performance.now()+Playback.FRAME_MS;let state=encoded(),executed=0;for(const group of groups){if(model.isSolved(state))break;state=model.applyGroup(state,group);rotateIgnored(group);executed++;for(const m of group)appendHistory(m);if(performance.now()>=deadline)break;}fromPattern(state,true);renderAll();return executed;},speed:()=>Number($('run-speed').value),animation:()=>$('animation-enabled').checked};
   async function rewindManual(groups){let state=encoded();for(let i=0;i<groups.length;i++){state=model.applyGroup(state,groups[i]);rotateIgnored(groups[i]);if(i%25===24)await new Promise(resolve=>setTimeout(resolve,0));}fromPattern(state,true);for(const group of groups)for(const move of group)appendHistory(move);}
-  manualMotion=new ManualMotion({prefix:'',anchor:$('normal-playback').querySelector('.step-top'),scene:$('scene'),paint:cell=>paintCell(model.offsets[cell.face]+cell.row*model.shapes[cell.face][1]+cell.col,true),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);applyView();},hasPlan:()=>hasPlan||!!formulaPanel?.result,followRoute:()=>hasPlan?stepForward():formulaPanel.step(1),routeJournal:()=>hasPlan?{records:steps,cursor}:formulaPanel?.result?{records:formulaPanel.steps.map(s=>s.moves),cursor:formulaPanel.cursor}:manualMotion.serialize(),speed:()=>Number($('run-speed').value),running:on=>{playing=on;playEpoch++;},rewind:rewindManual,locked:()=>busy||animating||playing||formulaLocked,validate:()=>model.validate(encoded()),before:()=>invalidate(false,true),turn:animateStep,refresh:renderAll,persist:save,upcoming:()=>activeStep||((formulaPanel?.result)?formulaPanel.steps[formulaPanel.cursor]?.moves:hasPlan?steps[cursor]:null)});
+  manualMotion=new ManualMotion({prefix:'',anchor:$('normal-playback').querySelector('.step-top'),scene:$('scene'),paint:cell=>paintCell(model.offsets[cell.face]+cell.row*model.shapes[cell.face][1]+cell.col,true),model:()=>model,view:()=>view,setView:v=>{Object.assign(view,v);applyView();},hasPlan:()=>hasPlan||!!formulaPanel?.result,followRoute:()=>hasPlan?stepForward():formulaPanel.step(1),routeJournal:()=>hasPlan?{records:steps,cursor}:formulaPanel?.result?{records:formulaPanel.steps.map(s=>s.moves),cursor:formulaPanel.cursor}:manualMotion.serialize(),speed:()=>Number($('run-speed').value),apply:groups=>{const deadline=performance.now()+Playback.FRAME_MS;let state=encoded(),done=0;for(const group of groups){state=model.applyGroup(state,group);rotateIgnored(group);for(const m of group)appendHistory(m);done++;if(performance.now()>=deadline)break;}fromPattern(state,true);return done;},running:on=>{playing=on;playEpoch++;},rewind:rewindManual,locked:()=>busy||animating||playing||formulaLocked,validate:()=>model.validate(encoded()),before:()=>invalidate(false,true),turn:animateStep,refresh:renderAll,persist:save,upcoming:()=>activeStep||((formulaPanel?.result)?formulaPanel.steps[formulaPanel.cursor]?.moves:hasPlan?steps[cursor]:null)});
   window.CubeNormalFormulaAdapter.loadPath=groups=>{if(busy||animating||playing||formulaLocked)throw Error('请先暂停运行，再加载路线。');const records=groups.map(g=>model.normalizeGroup(g));if(records.some(g=>!g.length))throw Error('路线包含空移动组。');invalidate();manualMotion.restore({records,cursor:0});renderAll();status('路线已按当前方向加载，使用原来的播放按钮执行。');};
   window.CubeNormalFormulaAdapter.useParallelJournal=j=>{if(busy||animating||playing||formulaLocked)throw Error('请先暂停运行。');const records=j.records.map(g=>model.normalizeGroup(g));invalidate();$('parallel-enabled').checked=true;manualMotion.restore({records,cursor:j.cursor});return renderAll();};
   RouteLibrary.register('normal',()=>{const snapshot=saveData(),journal=hasPlan?{records:steps,cursor}:formulaPanel?.result?{records:formulaPanel.steps.map(s=>s.moves),cursor:formulaPanel.cursor}:manualMotion.serialize();snapshot.manualJournal=journal.records.length?journal:Array.isArray(history)&&history.length?{records:history.map(m=>[model.normalize(m)]),cursor:history.length}:journal;return {snapshot,meaningful:hasPlan||snapshot.manualJournal.records.length>0||!model.isSolved(encoded())};});

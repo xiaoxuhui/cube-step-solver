@@ -23,7 +23,7 @@
     constructor(dims){
       this.dims=dimensions(dims);const [X,Y,Z]=this.dims;this.fixedCenters=this.dims.every(n=>n===X)&&X%2===1;
       this.shapes={U:[Z,X],R:[Y,Z],F:[Y,X],D:[Z,X],L:[Y,Z],B:[Y,X]};
-      this.turns=[];this.edits=new Map();this.masks=[];this.baseFaces=[...faces];this.compiled=null;this.revision=0;
+      this.turns=[];this.edits=new Map();this.masks=[];this.baseFaces=[...faces];this.compiled=null;this.revision=0;this.turnRevision=0;
     }
     square(axis){const a=axes.indexOf(axis);return a>=0&&this.dims[(a+1)%3]===this.dims[(a+2)%3];}
     isLocked(face,row,col){return false;}
@@ -48,7 +48,7 @@
       let start=this.turns.length;while(start&&this.turns[start-1].axis===incoming[0].axis)start--;
       const tail=this.group([...this.turns.slice(start),...incoming]);
       if(start+tail.length>MAX_HISTORY)throw Error(`转动记录已达到 ${MAX_HISTORY} 条，请先还原或重新生成。`);
-      this.turns.splice(start,this.turns.length-start,...tail);this.compiled=null;this.revision++;
+      this.turns.splice(start,this.turns.length-start,...tail);this.compiled=null;this.revision++;this.turnRevision++;
     }
     checkCell(face,row,col){const shape=this.shapes[face];if(!shape||!Number.isSafeInteger(row)||!Number.isSafeInteger(col)||row<0||col<0||row>=shape[0]||col>=shape[1])throw Error('行列超出这个面的范围。');}
     geometry(face,row,col){
@@ -66,8 +66,9 @@
     }
     origin(face,row,col){
       this.checkCell(face,row,col);const {p,n}=this.geometry(face,row,col);
-      if(!this.compiled)this.compiled=this.turns.map(m=>{const a=axes.indexOf(m.axis);return [a,2*m.layer-this.dims[a]+1,(4-m.turns)%4];});
-      for(let i=this.compiled.length-1;i>=0;i--){const [a,coordinate,q]=this.compiled[i];if(p[a]!==coordinate)continue;
+      if(!this.compiled){this.compiled=this.turns.map(m=>{const a=axes.indexOf(m.axis);return [a,2*m.layer-this.dims[a]+1,(4-m.turns)%4];});this.compiledIndex=[new Map(),new Map(),new Map()];this.compiled.forEach(([a,c],i)=>{if(!this.compiledIndex[a].has(c))this.compiledIndex[a].set(c,[]);this.compiledIndex[a].get(c).push(i);});}
+      let before=this.compiled.length;
+      while(before>0){let found=-1;for(let axis=0;axis<3;axis++){const list=this.compiledIndex[axis].get(p[axis]);if(!list)continue;let lo=0,hi=list.length;while(lo<hi){const mid=(lo+hi)>>>1;if(list[mid]<before)lo=mid+1;else hi=mid;}if(lo&&list[lo-1]>found)found=list[lo-1];}if(found<0)break;before=found;const [a,coordinate,q]=this.compiled[found];
         for(let j=0;j<q;j++){
           if(a===0){[p[1],p[2]]=[p[2],-p[1]];[n[1],n[2]]=[n[2],-n[1]];}
           else if(a===1){[p[0],p[2]]=[-p[2],p[0]];[n[0],n[2]]=[-n[2],n[0]];}
