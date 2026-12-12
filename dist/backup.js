@@ -2,11 +2,12 @@
   'use strict';
   const legacyKeys=['cube-step-v1','cube-huge-v1','cube-huge-active'];
   const typeKeys=[...legacyKeys,'cube-types-v1','cube-puzzle-type'];
-  const keys=[...typeKeys,'cube-route-library-v1'];
+  const routeKeys=[...typeKeys,'cube-route-library-v1'];
+  const keys=[...routeKeys,'cube-compound-v1'];
   function validate(text, normalModel, hugeModel){
     const data=JSON.parse(text);
-    if(!data || data.format!=='cube-step-backup' || ![1,2,3].includes(data.version) || !data.values || typeof data.values!=='object' || Array.isArray(data.values)) throw Error('存档格式无效');
-    const expected=data.version===1?legacyKeys:data.version===2?typeKeys:keys;
+    if(!data || data.format!=='cube-step-backup' || ![1,2,3,4].includes(data.version) || !data.values || typeof data.values!=='object' || Array.isArray(data.values)) throw Error('存档格式无效');
+    const expected=data.version===1?legacyKeys:data.version===2?typeKeys:data.version===3?routeKeys:keys;
     if(Object.keys(data.values).some(k=>!expected.includes(k)) || expected.some(k=>!(k in data.values) || !(data.values[k]===null || typeof data.values[k]==='string'))) throw Error('存档字段无效');
     const normal=data.values['cube-step-v1'], huge=data.values['cube-huge-v1'], active=data.values['cube-huge-active'];
     if(active!==null && active!=='1') throw Error('模式记录无效');
@@ -27,11 +28,12 @@
     }
     if(active==='1' && huge===null)throw Error('缺少超大魔方记录');
     if(data.version>=2){
-      const type=data.values['cube-puzzle-type'];if(type!==null&&!['normal','mirror','megaminx','pyraminx'].includes(type))throw Error('魔方类型无效');
+      const type=data.values['cube-puzzle-type'];if(type!==null&&!['normal','mirror','megaminx','pyraminx',...(data.version>=4?['compound']:[])].includes(type))throw Error('魔方类型无效');
       if(data.values['cube-types-v1']!==null){const types=typeof module!=='undefined'?require('./puzzle-models.js'):root.PuzzleTypes;types.validateStore(data.values['cube-types-v1']);}
-      if(type&&type!=='normal'&&(data.values['cube-types-v1']===null||!JSON.parse(data.values['cube-types-v1']).puzzles[type]))throw Error('缺少当前类型的存档');
+      if(type&&type!=='normal'&&type!=='compound'&&(data.values['cube-types-v1']===null||!JSON.parse(data.values['cube-types-v1']).puzzles[type]))throw Error('缺少当前类型的存档');
     }
-    if(data.version===3&&data.values['cube-route-library-v1']!==null){const routes=typeof module!=='undefined'?require('./route-library.js'):root.RouteLibrary;routes.validate(data.values['cube-route-library-v1']);}
+    if(data.version>=4){const raw=data.values['cube-compound-v1'];if(raw!==null){const C=typeof module!=='undefined'?require('./compound-model.js'):root.CompoundCube;C.validateSave(raw);}if(data.values['cube-puzzle-type']==='compound'&&raw===null)throw Error('缺少多联体存档');}
+    if(data.version>=3&&data.values['cube-route-library-v1']!==null){const routes=typeof module!=='undefined'?require('./route-library.js'):root.RouteLibrary;routes.validate(data.values['cube-route-library-v1']);}
     return data.values;
   }
   let exportSerial=0;
@@ -42,7 +44,7 @@
   const api={keys,validate,makeFilename};if(typeof module!=='undefined')module.exports=api;
   if(!root.document)return;
   const status=root.document.getElementById('backup-status');
-  function collect(name=makeFilename()){const values=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),active=root.RouteLibrary.current();if(active){values['cube-puzzle-type']=active.kind==='normal'||active.kind==='huge'?'normal':active.kind;if(active.kind==='normal'||active.kind==='huge')values['cube-huge-active']=active.kind==='huge'?'1':null;if(active.kind==='normal'||active.kind==='huge')values[active.kind==='normal'?'cube-step-v1':'cube-huge-v1']=JSON.stringify(active.snapshot);else{const store=values['cube-types-v1']?JSON.parse(values['cube-types-v1']):{version:1,puzzles:{}};store.puzzles[active.kind]=active.snapshot;if(active.kind==='mirror'){store.mirrorOrders??={};store.mirrorOrders[active.snapshot.order??3]=active.snapshot;}values['cube-types-v1']=JSON.stringify(store);}}return {values,text:JSON.stringify({format:'cube-step-backup',version:3,values},null,2),name};}
+  function collect(name=makeFilename()){const values=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),active=root.RouteLibrary.current();if(active){values['cube-puzzle-type']=active.kind==='normal'||active.kind==='huge'?'normal':active.kind;if(active.kind==='normal'||active.kind==='huge')values['cube-huge-active']=active.kind==='huge'?'1':null;if(active.kind==='normal'||active.kind==='huge')values[active.kind==='normal'?'cube-step-v1':'cube-huge-v1']=JSON.stringify(active.snapshot);else if(active.kind==='compound'){values['cube-compound-v1']=JSON.stringify(active.snapshot);}else{const store=values['cube-types-v1']?JSON.parse(values['cube-types-v1']):{version:1,puzzles:{}};store.puzzles[active.kind]=active.snapshot;if(active.kind==='mirror'){store.mirrorOrders??={};store.mirrorOrders[active.snapshot.order??3]=active.snapshot;}values['cube-types-v1']=JSON.stringify(store);}}return {values,text:JSON.stringify({format:'cube-step-backup',version:4,values},null,2),name};}
   function download(bundle){if(typeof GameHubBridge!=='undefined'){if(!GameHubBridge.saveFile(bundle.name,bundle.text))throw Error('大厅未受理导出，请重试。');return;}const url=URL.createObjectURL(new Blob([bundle.text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=bundle.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
   root.document.getElementById('backup-export').addEventListener('click',()=>{
     try {download(collect());status.textContent='已开始导出存档，路线库保留。';
@@ -77,7 +79,7 @@
       const before=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
       const backupKey='cube-step-import-backup-'+Date.now()+'-'+Math.random().toString(36).slice(2);
       localStorage.setItem(backupKey,JSON.stringify(before));
-      try {for(const k of keys){if(k==='cube-route-library-v1'&&!(k in values))continue;if(values[k]===null||values[k]===undefined)localStorage.removeItem(k);else localStorage.setItem(k,values[k]);}}
+      try {for(const k of keys){if((k==='cube-route-library-v1'||k==='cube-compound-v1')&&!(k in values))continue;if(values[k]===null||values[k]===undefined)localStorage.removeItem(k);else localStorage.setItem(k,values[k]);}}
       catch(error){for(const k of keys){try{if(before[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,before[k]);}catch{}}throw error;}
       root.location.reload();
     }catch(error){status.textContent='未能导入；导入前的存档备份已保留在本机（如备份无法创建则不会开始替换）。'+(error.message||'');}finally{input.value='';}

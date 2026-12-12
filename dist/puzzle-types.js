@@ -68,9 +68,12 @@
   }
   let normalTag=$('size-tag').textContent;
   function select(next,initial=false){
+    if(next==='compound')return window.CompoundPuzzleApp?.select()||false;
+    const leftCompound=!!window.CompoundPuzzleApp?.active;
+    if(leftCompound&&!window.CompoundPuzzleApp.close())return false;
     if(next!=='normal'&&!Object.hasOwn(titles,next))return false;
     if(!initial&&(busy||playing||type==='normal'&&($('demo').disabled||window.cubeFormulaPanel?.busy||window.cubeFormulaPanel?.playing||window.cubeFormulaPanel?.animating))){$('puzzle-type-note').textContent='请先暂停运行，等当前转动完成后再切换类型。';return false;}
-    if(!initial&&next!==type){try{RouteLibrary.beforeLeave();}catch(e){$('puzzle-type-note').textContent=e.message;return false;}}
+    if(!initial&&!leftCompound&&next!==type){try{RouteLibrary.beforeLeave();}catch(e){$('puzzle-type-note').textContent=e.message;return false;}}
     if(type==='normal'){normalTag=$('size-tag').textContent;for(const prefix of ['','huge-']){const b=$(prefix+'draw-turn');if(b?.getAttribute('aria-pressed')==='true')b.click();}}
     type=next;document.body.dataset.puzzleType=type;root.hidden=type==='normal';$('mirror-order-controls').hidden=type!=='mirror';$('puzzle-type-note').textContent=descriptions[type];for(const b of document.querySelectorAll('button[data-puzzle-type]'))b.setAttribute('aria-pressed',String(b.dataset.puzzleType===type));
     if(type==='normal'){$('size-tag').textContent=normalTag;save();window.dispatchEvent(new Event('resize'));return true;}
@@ -89,7 +92,7 @@
   for(const b of root.querySelectorAll('[data-poly-view]'))b.classList.add('secondary');
   for(const b of document.querySelectorAll('button[data-puzzle-type]')){b.classList.add('secondary');b.onclick=()=>select(b.dataset.puzzleType);}
   for(const b of document.querySelectorAll('[data-mirror-order]'))b.onclick=()=>selectMirrorOrder(Number(b.dataset.mirrorOrder));
-  let savedType='normal';try{savedType=localStorage.getItem('cube-puzzle-type')||'normal';}catch{}select(savedType,true);window.addEventListener('resize',()=>{if(type!=='normal')draw();});
+  let savedType='normal';try{savedType=localStorage.getItem('cube-puzzle-type')||'normal';}catch{}if(savedType==='compound'){window.CubePendingCompound=true;savedType='normal';}select(savedType,true);window.addEventListener('resize',()=>{if(type!=='normal')draw();});
   for(const kind of Object.keys(titles))RouteLibrary.register(kind,()=>{const snapshot=store.puzzles[kind];return snapshot?{snapshot,meaningful:snapshot.base.length>0||snapshot.records.length>0}:null;});
-  window.SpecialPuzzleApp={select,loadPath:moves=>{if(type==='normal'||busy||playing)throw Error('请先暂停运行，再加载路线。');const records=moves.map(m=>model.normalize(m)),base=trail();if(base.length>10000||records.length>10000)throw Error('路线超过 10000 步，请先导出并拆分。');const v=current();v.base=base;v.records=records;v.cursor=0;v.mode='manual';save();render();message('已按当前观看方向加载路线，使用原来的播放按钮执行。');},get type(){return type;},get model(){return model;},get locked(){return busy||playing;},snapshot:()=>type==='normal'?null:JSON.parse(JSON.stringify(current())),isSolved:()=>type!=='normal'&&model.isSolved(state)};
+  window.SpecialPuzzleApp={select,loadPath:moves=>{if(window.CompoundPuzzleApp?.active)return window.CompoundPuzzleApp.loadPath(moves);if(type==='normal'||busy||playing)throw Error('请先暂停运行，再加载路线。');const records=moves.map(m=>model.normalize(m)),base=trail();if(base.length>10000||records.length>10000)throw Error('路线超过 10000 步，请先导出并拆分。');const v=current();v.base=base;v.records=records;v.cursor=0;v.mode='manual';save();render();message('已按当前观看方向加载路线，使用原来的播放按钮执行。');},get type(){return window.CompoundPuzzleApp?.active?'compound':type;},get model(){return model;},get locked(){return busy||playing||!!window.CompoundPuzzleApp?.locked;},snapshot:()=>type==='normal'?null:JSON.parse(JSON.stringify(current())),isSolved:()=>type!=='normal'&&model.isSolved(state)};
 })();

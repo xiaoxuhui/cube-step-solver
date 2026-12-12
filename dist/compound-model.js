@@ -1,0 +1,33 @@
+(function(root){
+'use strict';
+const axes=['X','Y','Z'],normals=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],colors=['#ef5966','#f6984c','#f3f4ef','#f3d358','#43c99a','#508aeb'],key=p=>p.join(','),clone=v=>JSON.parse(JSON.stringify(v));
+const presets={double:{order:3,count:2,join:'corner'},triple:{order:3,count:3,join:'corner'},edge:{order:3,count:2,join:'edge'}};
+function config(v){if(!v||!Number.isInteger(v.order)||v.order<2||v.order>12||!Number.isInteger(v.count)||v.count<2||v.count>12||!['corner','edge'].includes(v.join))throw Error('多联体需要 2–12 阶、2–12 联，连接方式为共角或共边。');return {order:v.order,count:v.count,join:v.join};}
+function rotate(p,a,t){let q=[...p];for(let i=0;i<((t%4)+4)%4;i++){const [x,y,z]=q;q=a===0?[x,z,-y]:a===1?[-z,y,x]:[y,-x,z];}return q;}
+function rotateAngle(p,a,t){const c=Math.cos(t),s=Math.sin(t),q=[...p],b=(a+1)%3,d=(a+2)%3;q[b]=p[b]*c+p[d]*s;q[d]=-p[b]*s+p[d]*c;return q;}
+class CompoundModel{
+ constructor(input=presets.double){this.config=config(input);const {order:n,count,join}=this.config,d=n-1;this.bodies=Array.from({length:count},(_,i)=>({id:i,name:String.fromCharCode(65+i),origin:[i*d,i*d,join==='corner'?i*d:0],center:[i*d+d/2,i*d+d/2,join==='corner'?i*d+d/2:d/2]}));const slots=new Map();
+ for(const b of this.bodies)for(let x=0;x<n;x++)for(let y=0;y<n;y++)for(let z=0;z<n;z++){const local=[x,y,z],p=local.map((v,a)=>v+b.origin[a]),k=key(p);let piece=slots.get(k);if(!piece){piece={id:slots.size,p,owners:[],stickers:[]};slots.set(k,piece);}piece.owners.push(b.id);normals.forEach((normal,i)=>{const a=normal.findIndex(v=>v);if(local[a]===(normal[a]>0?n-1:0)&&!piece.stickers.some(s=>key(s.n)===key(normal)))piece.stickers.push({n:[...normal],color:colors[i]});});}
+ this.slots=[...slots.values()];this.joints=this.slots.filter(p=>p.owners.length>1);this.target=new Map(this.slots.map(p=>[key(p.p),new Map(p.stickers.map(s=>[key(s.n),s.color]))]));this.extent=[(count-1)*d+n,(count-1)*d+n,join==='corner'?(count-1)*d+n:n];this.center=this.extent.map(v=>(v-1)/2);
+ }
+ initial(){return this.slots.map(p=>({id:p.id,p:[...p.p],stickers:clone(p.stickers)}));}
+ normalize(m){const a=axes.indexOf(m?.axis);if(!Number.isInteger(m?.body)||m.body<0||m.body>=this.config.count||a<0||!Number.isInteger(m.layer)||m.layer<0||m.layer>=this.config.order||![-2,-1,1,2].includes(m.turns))throw Error('多联体转动指令无效。');return {body:m.body,axis:axes[a],layer:m.layer,turns:Math.abs(m.turns)===2?2:m.turns};}
+ selected(p,m){const b=this.bodies[m.body],a=axes.indexOf(m.axis);return p.p[a]===b.origin[a]+m.layer&&p.p.every((v,i)=>v>=b.origin[i]&&v<b.origin[i]+this.config.order);}
+ check(m){m=this.normalize(m);const blocked=this.joints.filter(p=>this.selected(p,m));if(blocked.length)throw Error(this.bodies[m.body].name+' 的 '+m.axis+' 第 '+(m.layer+1)+' 层包含 '+blocked.length+' 块共用连接块，固定轴芯模型中不能单独转动。');return m;}
+ legal(m){try{this.check(m);return true;}catch{return false;}}
+ inverse(m){m=this.normalize(m);return {...m,turns:m.turns===2?2:-m.turns};}
+ token(m){return this.bodies[m.body].name+':'+m.axis+'['+(m.layer+1)+']'+(m.turns===2?'2':m.turns<0?"'":'');}
+ apply(state,input){const m=this.check(input),a=axes.indexOf(m.axis),c=this.bodies[m.body].center;return state.map(p=>{if(!this.selected(p,m))return p;return {...p,p:rotate(p.p.map((v,i)=>v-c[i]),a,m.turns).map((v,i)=>Math.round(v+c[i])),stickers:p.stickers.map(s=>({...s,n:rotate(s.n,a,m.turns)}))};});}
+ replay(records,state=this.initial()){for(const m of records)state=this.apply(state,m);return state;}
+ solved(state){return state.every(p=>{const goal=this.target.get(key(p.p));return goal&&p.stickers.every(s=>goal.get(key(s.n))===s.color)&&goal.size===p.stickers.length;});}
+ moves(){const out=[];for(let body=0;body<this.config.count;body++)for(const axis of axes)for(let layer=0;layer<this.config.order;layer++)if(this.legal({body,axis,layer,turns:1}))out.push({body,axis,layer,turns:1});return out;}
+ scramble(length,random=Math.random){const options=this.moves();if(!options.length)throw Error('当前结构没有可单独转动的层。');const steps=[];for(let i=0;i<length;i++){const previous=steps.at(-1),pool=options.filter(m=>!previous||m.body!==previous.body||m.axis!==previous.axis||m.layer!==previous.layer),m=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];steps.push({...m,turns:[1,-1,2][Math.min(2,Math.floor(random()*3))]});}return steps;}
+ restorePlan(trail){let state=this.replay(trail);if(this.solved(state))return [];const plan=[];for(let i=trail.length-1;i>=0;i--){const m=this.inverse(trail[i]);state=this.apply(state,m);plan.push(m);if(this.solved(state))return plan;}throw Error('还原方案未通过校验。');}
+ polygons(state,animation){const occupied=new Map(state.map(p=>[key(p.p),p])),out=[],m=animation?.move,a=m?axes.indexOf(m.axis):0,c=m?this.bodies[m.body].center:[0,0,0],angle=(animation?.progress||0)*(m?.turns||0)*Math.PI/2,turnPoint=p=>rotateAngle(p.map((v,i)=>v-c[i]),a,angle).map((v,i)=>v+c[i]);
+ for(const p of state){const moving=m&&this.selected(p,m),joint=this.slots[p.id].owners.length>1;for(const n of normals){const other=occupied.get(key(p.p.map((v,i)=>v+n[i])));if(other&&(!m||this.selected(other,m)===!!moving))continue;const axis=n.findIndex(v=>v),b=(axis+1)%3,d=(axis+2)%3,center=p.p.map((v,i)=>v+n[i]*.49),points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const q=[...center];q[b]+=u*.477;q[d]+=v*.477;return moving?turnPoint(q):q;}),s=p.stickers.find(s=>key(s.n)===key(n));out.push({points,normal:moving?rotateAngle(n,a,angle):n,color:s?.color||'#263044',joint,id:p.id});}}
+ return out;
+ }
+}
+function validateSave(input){const v=typeof input==='string'?JSON.parse(input):clone(input);if(!v||v.version!==1)throw Error('多联体存档版本无效。');const model=new CompoundModel(v.config);v.config=model.config;if(!Array.isArray(v.base)||!Array.isArray(v.records)||v.base.length+v.records.length>10000||!Number.isInteger(v.cursor)||v.cursor<0||v.cursor>v.records.length)throw Error('多联体移动记录无效。');v.base=v.base.map(m=>model.check(m));v.records=v.records.map(m=>model.check(m));if(!['manual','restore'].includes(v.mode))throw Error('多联体回放模式无效。');if(v.view!==undefined&&(!v.view||!['x','y','roll','scale'].every(k=>Number.isFinite(v.view[k]))||v.view.scale<.2||v.view.scale>3))throw Error('多联体视角无效。');if(v.prefs!==undefined&&(!v.prefs||!Number.isFinite(v.prefs.speed)||v.prefs.speed<.5||v.prefs.speed>Number.MAX_SAFE_INTEGER||typeof v.prefs.animation!=='boolean'))throw Error('多联体速度设置无效。');if(v.selectedBody!==undefined&&(!Number.isInteger(v.selectedBody)||v.selectedBody<0||v.selectedBody>=model.config.count))throw Error('多联体选定魔方无效。');return v;}
+const api={CompoundModel,config,presets,axes,rotateAngle,validateSave,clone};if(typeof module==='object')module.exports=api;root.CompoundCube=api;
+})(typeof window==='undefined'?globalThis:window);

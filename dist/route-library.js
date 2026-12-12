@@ -1,8 +1,8 @@
 (function(root){
   'use strict';
-  const key='cube-route-library-v1',types=['normal','huge','mirror','megaminx','pyraminx'];
-  const labels={normal:'普通魔方',huge:'超大魔方',mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔魔方'};
-  const activeKeys=['cube-step-v1','cube-huge-v1','cube-huge-active','cube-types-v1','cube-puzzle-type'];
+  const key='cube-route-library-v1',types=['normal','huge','mirror','megaminx','pyraminx','compound'];
+  const labels={normal:'普通魔方',huge:'超大魔方',mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔魔方',compound:'多联体魔方'};
+  const activeKeys=['cube-step-v1','cube-huge-v1','cube-huge-active','cube-types-v1','cube-puzzle-type','cube-compound-v1'];
   const clone=value=>JSON.parse(JSON.stringify(value));
   function checkMove(move,dims){
     if(typeof move==='string'){if(!/^[URFDLB]('?|2)$/.test(move))throw Error('路线转动记号无效');return;}
@@ -27,6 +27,8 @@
       const Huge=typeof module!=='undefined'?require('./huge-model.js'):root.HugeCube;const model=Huge.HugeCubeModel.restore(v.state);checkJournal(v.manualJournal,model.dims);
       if(!Array.isArray(v.centers)||v.centers.length!==6||new Set(v.centers).size!==6||v.centers.some(c=>!['w','r','g','y','o','b'].includes(c)))throw Error('路线配色无效');
       if(v.face!==undefined||v.row!==undefined||v.col!==undefined)model.checkCell(v.face||'F',v.row??0,v.col??0);
+    }else if(entry.kind==='compound'){
+      const C=typeof module!=='undefined'?require('./compound-model.js'):root.CompoundCube;C.validateSave(v);
     }else{
       const P=typeof module!=='undefined'?require('./puzzle-models.js'):root.PuzzleTypes;P.validateStore(JSON.stringify({version:1,puzzles:{[entry.kind]:v}}));
     }
@@ -34,9 +36,9 @@
   }
   function validate(text){const data=JSON.parse(text);if(!data||data.version!==1||!Array.isArray(data.entries))throw Error('路线库格式无效');const ids=new Set();for(const entry of data.entries){checkEntry(entry);if(ids.has(entry.id))throw Error('路线编号重复');ids.add(entry.id);}return data;}
   function journal(entry){return entry.kind==='normal'||entry.kind==='huge'?entry.snapshot.manualJournal:entry.snapshot;}
-  function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:entry.kind==='mirror'?Array(3).fill(entry.snapshot.order??3):null;return labels[entry.kind]+(dims?' · '+dims.join(' × '):'');}
-  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,ignoredColors:v.ignoredColors,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{...(kind==='mirror'?{order:v.order??3}:{}),base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
-  function pathKey(entry){const v=entry.snapshot,flat=entry.kind!=='normal'&&entry.kind!=='huge',period=entry.kind==='megaminx'?5:entry.kind==='pyraminx'?3:4,move=m=>[m.index,((m.turns%period)+period)%period],groups=list=>list.map(g=>g.map(m=>[m.axis,m.layer,((m.turns%4)+4)%4]).sort((a,b)=>a[1]-b[1]));return JSON.stringify(flat?{kind:entry.kind,order:entry.kind==='mirror'?v.order??3:undefined,base:v.base.map(move),records:v.records.map(move)}:{kind:entry.kind,dimensions:entry.kind==='normal'?v.dimensions:v.state.dimensions,centers:v.centers,records:groups(v.manualJournal.records)});}
+  function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:entry.kind==='mirror'?Array(3).fill(entry.snapshot.order??3):null;return labels[entry.kind]+(entry.kind==='compound'?' · '+entry.snapshot.config.count+' 联 · '+entry.snapshot.config.order+' 阶 · '+(entry.snapshot.config.join==='corner'?'共角':'共边'):'')+(dims?' · '+dims.join(' × '):'');}
+  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,ignoredColors:v.ignoredColors,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{...(kind==='compound'?{config:v.config}:{}),...(kind==='mirror'?{order:v.order??3}:{}),base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
+  function pathKey(entry){if(entry.kind==='compound'){const v=entry.snapshot;return JSON.stringify({kind:entry.kind,config:v.config,base:v.base,records:v.records});}const v=entry.snapshot,flat=entry.kind!=='normal'&&entry.kind!=='huge',period=entry.kind==='megaminx'?5:entry.kind==='pyraminx'?3:4,move=m=>[m.index,((m.turns%period)+period)%period],groups=list=>list.map(g=>g.map(m=>[m.axis,m.layer,((m.turns%4)+4)%4]).sort((a,b)=>a[1]-b[1]));return JSON.stringify(flat?{kind:entry.kind,order:entry.kind==='mirror'?v.order??3:undefined,base:v.base.map(move),records:v.records.map(move)}:{kind:entry.kind,dimensions:entry.kind==='normal'?v.dimensions:v.state.dimensions,centers:v.centers,records:groups(v.manualJournal.records)});}
   function sameRoute(a,b,context={}){
     if(a.kind!==b.kind||pathKey(a)!==pathKey(b))return false;
     if(a.kind!=='normal'&&a.kind!=='huge')return true;
@@ -90,11 +92,12 @@
       before=Object.fromEntries(activeKeys.map(k=>[k,localStorage.getItem(k)]));
       if(route.kind==='normal'){localStorage.setItem('cube-step-v1',JSON.stringify(route.snapshot));localStorage.removeItem('cube-huge-active');localStorage.setItem('cube-puzzle-type','normal');}
       else if(route.kind==='huge'){localStorage.setItem('cube-huge-v1',JSON.stringify(route.snapshot));localStorage.setItem('cube-huge-active','1');localStorage.setItem('cube-puzzle-type','normal');}
+      else if(route.kind==='compound'){localStorage.setItem('cube-compound-v1',JSON.stringify(route.snapshot));localStorage.setItem('cube-puzzle-type','compound');}
       else{const P=root.PuzzleTypes,raw=localStorage.getItem('cube-types-v1'),store=raw?P.validateStore(raw):{version:1,puzzles:{}};store.puzzles[route.kind]=clone(route.snapshot);localStorage.setItem('cube-types-v1',JSON.stringify(store));localStorage.setItem('cube-puzzle-type',route.kind);}
       try{sessionStorage.setItem('cube-route-loaded',describe(route));}catch{}location.reload();
     }catch(error){if(before)for(const [k,v] of Object.entries(before)){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}note(error.message||'载入失败，当前路线未更改。',true);}
   }
-  function sequence(entry){const j=journal(entry);if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
+  function sequence(entry){const j=journal(entry);if(entry.kind==='compound'){const model=new root.CompoundCube.CompoundModel(entry.snapshot.config);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}if(entry.kind==='normal'||entry.kind==='huge')return j.records.map((g,i)=>(i===j.cursor?'【':'')+g.map(m=>m.axis+'['+(m.layer+1)+'] '+m.turns*90+'°').join(' ∥ ')+(i===j.cursor?'】':'')).join('，');const P=root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3);return j.records.map((m,i)=>(i===j.cursor?'【':'')+model.token(m)+(i===j.cursor?'】':'')).join(' ');}
   function convertParallel(){
     if(locked()){note('请先暂停运行，等当前转动完成后再转换。',true);return;}
     try{
@@ -108,7 +111,7 @@
       note(saved===false?'转换前和并行路线均已保存，但当前回放状态自动保存失败；请导出存档。':alreadyParallel?'当前路线已符合并行分组，路线已保存；未重复入库。':`已保存转换前路线和并行路线：${j.records.length} 组 → ${next.records.length} 组。当前魔方和播放位置保持不变，继续使用原来的播放按钮。`,saved===false);
     }catch(e){note(e.message,true);}
   }
-  function applyPath(id){if(locked()){note('请先暂停运行，等当前转动完成后再加载路线。',true);return;}try{const route=library.entries.find(e=>e.id===id),active=current();if(!route||!active)return;checkEntry(route);const records=root.RoutePlayback.mapRecords(route,active);if(!records.length)throw Error('这条路线没有移动步骤；可以使用“恢复保存的魔方”查看它的起始状态。');if(records.length>10000)throw Error('一次最多加载 10000 组移动，请先拆分这条路线。');if(autoEnabled()&&!sameRoute(active,route))archive(active.kind,active.snapshot);if(active.kind==='normal')root.CubeNormalFormulaAdapter.loadPath(records);else if(active.kind==='huge')root.HugeCubeApp.loadPath(records);else root.SpecialPuzzleApp.loadPath(records);note('已按当前观看方向加载 '+records.length+' '+(active.kind==='normal'||active.kind==='huge'?'组':'步')+'。魔方尚未转动，使用原来的上一步、下一步和运行按钮执行。');}catch(e){note(e.message,true);}}
+  function applyPath(id){if(locked()){note('请先暂停运行，等当前转动完成后再加载路线。',true);return;}try{const route=library.entries.find(e=>e.id===id),active=current();if(!route||!active)return;checkEntry(route);const records=root.RoutePlayback.mapRecords(route,active);if(!records.length)throw Error('这条路线没有移动步骤；可以使用“恢复保存的魔方”查看它的起始状态。');if(records.length>10000)throw Error('一次最多加载 10000 组移动，请先拆分这条路线。');if(autoEnabled()&&!sameRoute(active,route))archive(active.kind,active.snapshot);if(active.kind==='normal')root.CubeNormalFormulaAdapter.loadPath(records);else if(active.kind==='huge')root.HugeCubeApp.loadPath(records);else root.SpecialPuzzleApp.loadPath(records);note((active.kind==='compound'?'已按魔方编号及固定 XYZ 轴加载 ':'已按当前观看方向加载 ')+records.length+' '+(active.kind==='normal'||active.kind==='huge'?'组':'步')+'。魔方尚未转动，使用原来的上一步、下一步和运行按钮执行。');}catch(e){note(e.message,true);}}
   function render(){
     if(!list)return;document.getElementById('route-library-count').textContent=library.entries.length+' 条';list.replaceChildren();
     if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent=autoEnabled()?'路线库为空。离开或替换当前路线时会自动保存。':'路线库为空。自动入库已关闭，需要时可手动保存当前路线。';list.append(p);return;}
