@@ -17,9 +17,9 @@
       for(let i=0;i<3;i++)if(source[i]!==target[mapping[i].axis])throw Error('当前尺寸与路线在此观看方向下不匹配；请调整尺寸或观看方向后加载。');
       return entry.snapshot.manualJournal.records.map(group=>group.map(m=>{const {axis,sign}=mapping[axes.indexOf(m.axis)];return {axis:axes[axis],layer:sign>0?m.layer:target[axis]-1-m.layer,turns:Math.abs(m.turns)===2?2:m.turns*sign};}));
     }
-    if(entry.kind==='mirror'&&(entry.snapshot.order??3)!==(current.snapshot.order??3))throw Error('请先切换到相同阶数的镜面魔方。');
+    if((entry.snapshot.order??3)!==(current.snapshot.order??3))throw Error('请先切换到与路线相同的类型和阶数。');
     const P=typeof module==='object'?require('./puzzle-models.js'):root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3),map=orientation(entry.snapshot.view,current.snapshot.view,model.normals,true);
-    return entry.snapshot.records.map(m=>{const old=model.moves[m.index],n=map(old.axis);if(old.middle){const index=model.moves.findIndex(s=>s.middle&&Math.abs(dot(s.axis,n))>1-1e-6);if(index<0)throw Error('中间层方向无法映射。');return model.normalize({index,turns:Math.round(m.turns*old.angle*dot(model.moves[index].axis,n)/model.moves[index].angle)});}const index=model.moves.findIndex(s=>!!s.middle===!!old.middle&&!!s.tip===!!old.tip&&dot(s.axis,n)>1-1e-6);if(index<0)throw Error('这条路线无法映射到当前方向。');return model.normalize({index,turns:m.turns});});
+    return entry.snapshot.records.map(m=>{const old=model.moves[m.index],n=map(old.axis);if(old.middle){const a=n.findIndex(x=>Math.abs(x)>.5),layer=n[a]>0?old.layer:model.order-1-old.layer,index=model.moves.findIndex(s=>s.middle&&s.layer===layer&&s.axis[a]===1);if(index<0)throw Error('中间层方向无法映射。');return model.normalize({index,turns:Math.round(m.turns*old.angle*dot(model.moves[index].axis,n)/model.moves[index].angle)});}const index=model.moves.findIndex(s=>!!s.middle===!!old.middle&&!!s.tip===!!old.tip&&!!s.band===!!old.band&&!!s.wide===!!old.wide&&(s.depth??1)===(old.depth??1)&&dot(s.axis,n)>1-1e-6);if(index<0)throw Error('这条路线无法映射到当前方向。');return model.normalize({index,turns:m.turns});});
   }
   const api={camera,orientation,mapRecords};if(typeof module==='object')module.exports=api;root.RoutePlayback=api;
   if(!root.document)return;
