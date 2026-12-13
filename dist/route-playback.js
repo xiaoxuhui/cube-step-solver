@@ -10,7 +10,7 @@
     if(!best)throw Error('无法确定当前观看方向。');return best;
   }
   function mapRecords(entry,current){
-    if(entry.kind==='compound'||current.kind==='compound'){if(entry.kind!==current.kind||['order','count','join'].some(k=>entry.snapshot.config[k]!==current.snapshot.config[k]))throw Error('请先选择相同阶数、数量和连接方式的多联体。');const C=typeof module==='object'?require('./compound-model.js'):root.CompoundCube,model=new C.CompoundModel(current.snapshot.config);return entry.snapshot.records.map(m=>model.check(m));}
+    if(entry.kind==='compound'||current.kind==='compound'){if(entry.kind!==current.kind||['order','count','join'].some(k=>entry.snapshot.config[k]!==current.snapshot.config[k]))throw Error('请先选择相同阶数、数量和连接方式的多联体。');const C=typeof module==='object'?require('./compound-kinematics.js'):root.CompoundCube,model=new C.CompoundModel(current.snapshot.config);return entry.snapshot.records.map(m=>model.check(m));}
     const cube=e=>e.kind==='normal'||e.kind==='huge';if(cube(entry)!==cube(current)||!cube(entry)&&entry.kind!==current.kind)throw Error('请先切换到与这条路线相同的魔方类型。');
     if(cube(entry)){
       const source=entry.kind==='normal'?entry.snapshot.dimensions:entry.snapshot.state.dimensions,target=current.kind==='normal'?current.snapshot.dimensions:current.snapshot.state.dimensions,map=orientation(entry.snapshot.view,current.snapshot.view),mapping=axes.map((_,i)=>{const v=[0,0,0];v[i]=1;const p=map(v),axis=p.findIndex(x=>Math.abs(x)>.5);return {axis,sign:Math.sign(p[axis])};});
@@ -19,7 +19,7 @@
     }
     if(entry.kind==='mirror'&&(entry.snapshot.order??3)!==(current.snapshot.order??3))throw Error('请先切换到相同阶数的镜面魔方。');
     const P=typeof module==='object'?require('./puzzle-models.js'):root.PuzzleTypes,model=new P.PuzzleModel(entry.kind,entry.snapshot.order??3),map=orientation(entry.snapshot.view,current.snapshot.view,model.normals,true);
-    return entry.snapshot.records.map(m=>{const old=model.moves[m.index],n=map(old.axis),index=model.moves.findIndex(s=>!!s.tip===!!old.tip&&dot(s.axis,n)>1-1e-6);if(index<0)throw Error('这条路线无法映射到当前方向。');return model.normalize({index,turns:m.turns});});
+    return entry.snapshot.records.map(m=>{const old=model.moves[m.index],n=map(old.axis);if(old.middle){const index=model.moves.findIndex(s=>s.middle&&Math.abs(dot(s.axis,n))>1-1e-6);if(index<0)throw Error('中间层方向无法映射。');return model.normalize({index,turns:Math.round(m.turns*old.angle*dot(model.moves[index].axis,n)/model.moves[index].angle)});}const index=model.moves.findIndex(s=>!!s.middle===!!old.middle&&!!s.tip===!!old.tip&&dot(s.axis,n)>1-1e-6);if(index<0)throw Error('这条路线无法映射到当前方向。');return model.normalize({index,turns:m.turns});});
   }
   const api={camera,orientation,mapRecords};if(typeof module==='object')module.exports=api;root.RoutePlayback=api;
   if(!root.document)return;

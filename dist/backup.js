@@ -32,7 +32,7 @@
       if(data.values['cube-types-v1']!==null){const types=typeof module!=='undefined'?require('./puzzle-models.js'):root.PuzzleTypes;types.validateStore(data.values['cube-types-v1']);}
       if(type&&type!=='normal'&&type!=='compound'&&(data.values['cube-types-v1']===null||!JSON.parse(data.values['cube-types-v1']).puzzles[type]))throw Error('缺少当前类型的存档');
     }
-    if(data.version>=4){const raw=data.values['cube-compound-v1'];if(raw!==null){const C=typeof module!=='undefined'?require('./compound-model.js'):root.CompoundCube;C.validateSave(raw);}if(data.values['cube-puzzle-type']==='compound'&&raw===null)throw Error('缺少多联体存档');}
+    if(data.version>=4){const raw=data.values['cube-compound-v1'];if(raw!==null){const C=typeof module!=='undefined'?require('./compound-kinematics.js'):root.CompoundCube;C.validateSave(raw);}if(data.values['cube-puzzle-type']==='compound'&&raw===null)throw Error('缺少多联体存档');}
     if(data.version>=3&&data.values['cube-route-library-v1']!==null){const routes=typeof module!=='undefined'?require('./route-library.js'):root.RouteLibrary;routes.validate(data.values['cube-route-library-v1']);}
     return data.values;
   }

@@ -28,7 +28,7 @@
       if(!Array.isArray(v.centers)||v.centers.length!==6||new Set(v.centers).size!==6||v.centers.some(c=>!['w','r','g','y','o','b'].includes(c)))throw Error('路线配色无效');
       if(v.face!==undefined||v.row!==undefined||v.col!==undefined)model.checkCell(v.face||'F',v.row??0,v.col??0);
     }else if(entry.kind==='compound'){
-      const C=typeof module!=='undefined'?require('./compound-model.js'):root.CompoundCube;C.validateSave(v);
+      const C=typeof module!=='undefined'?require('./compound-kinematics.js'):root.CompoundCube;C.validateSave(v);
     }else{
       const P=typeof module!=='undefined'?require('./puzzle-models.js'):root.PuzzleTypes;P.validateStore(JSON.stringify({version:1,puzzles:{[entry.kind]:v}}));
     }
@@ -111,7 +111,7 @@
       note(saved===false?'转换前和并行路线均已保存，但当前回放状态自动保存失败；请导出存档。':alreadyParallel?'当前路线已符合并行分组，路线已保存；未重复入库。':`已保存转换前路线和并行路线：${j.records.length} 组 → ${next.records.length} 组。当前魔方和播放位置保持不变，继续使用原来的播放按钮。`,saved===false);
     }catch(e){note(e.message,true);}
   }
-  function applyPath(id){if(locked()){note('请先暂停运行，等当前转动完成后再加载路线。',true);return;}try{const route=library.entries.find(e=>e.id===id),active=current();if(!route||!active)return;checkEntry(route);const records=root.RoutePlayback.mapRecords(route,active);if(!records.length)throw Error('这条路线没有移动步骤；可以使用“恢复保存的魔方”查看它的起始状态。');if(records.length>10000)throw Error('一次最多加载 10000 组移动，请先拆分这条路线。');if(autoEnabled()&&!sameRoute(active,route))archive(active.kind,active.snapshot);if(active.kind==='normal')root.CubeNormalFormulaAdapter.loadPath(records);else if(active.kind==='huge')root.HugeCubeApp.loadPath(records);else root.SpecialPuzzleApp.loadPath(records);note((active.kind==='compound'?'已按魔方编号及固定 XYZ 轴加载 ':'已按当前观看方向加载 ')+records.length+' '+(active.kind==='normal'||active.kind==='huge'?'组':'步')+'。魔方尚未转动，使用原来的上一步、下一步和运行按钮执行。');}catch(e){note(e.message,true);}}
+  function applyPath(id){if(locked()){note('请先暂停运行，等当前转动完成后再加载路线。',true);return;}try{const route=library.entries.find(e=>e.id===id),active=current();if(!route||!active)return;checkEntry(route);const records=root.RoutePlayback.mapRecords(route,active);if(!records.length)throw Error('这条路线没有移动步骤；可以使用“恢复保存的魔方”查看它的起始状态。');if(records.length>10000)throw Error('一次最多加载 10000 组移动，请先拆分这条路线。');if(autoEnabled()&&!sameRoute(active,route))archive(active.kind,active.snapshot);if(active.kind==='normal')root.CubeNormalFormulaAdapter.loadPath(records);else if(active.kind==='huge')root.HugeCubeApp.loadPath(records);else root.SpecialPuzzleApp.loadPath(records);note((active.kind==='compound'?'已按魔方编号及各魔方自身的 XYZ 轴加载 ':'已按当前观看方向加载 ')+records.length+' '+(active.kind==='normal'||active.kind==='huge'?'组':'步')+'。魔方尚未转动，使用原来的上一步、下一步和运行按钮执行。');}catch(e){note(e.message,true);}}
   function render(){
     if(!list)return;document.getElementById('route-library-count').textContent=library.entries.length+' 条';list.replaceChildren();
     if(!library.entries.length){const p=document.createElement('p');p.className='hint';p.textContent=autoEnabled()?'路线库为空。离开或替换当前路线时会自动保存。':'路线库为空。自动入库已关闭，需要时可手动保存当前路线。';list.append(p);return;}
