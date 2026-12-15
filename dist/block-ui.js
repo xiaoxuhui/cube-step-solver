@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const B=BlockBlueprint,$=id=>document.getElementById('blocks-'+id),clone=v=>JSON.parse(JSON.stringify(v)),key='cube-block-blueprint-v1',names={normal:'普通魔方',huge:'超大魔方',mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔'},esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const B=BlockBlueprint,$=id=>document.getElementById('blocks-'+id),clone=v=>JSON.parse(JSON.stringify(v)),key='cube-block-blueprint-v1',names={normal:'普通魔方',huge:'超大魔方',mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔',ghost:'鬼魔方',square:'SQ'},esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const ink=c=>{const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722<140?'#f3f6ff':'#151b29';};
   let data=null,initial=null,step=Infinity,view={x:-25,y:-35,z:0,roll:0},busy=false,epoch=0,sample=[],steps=[],unit=20;
   const note=(text,error=false)=>{$('status').textContent=text;$('status').className='status'+(error?' error':'');};

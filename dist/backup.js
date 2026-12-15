@@ -28,7 +28,7 @@
     }
     if(active==='1' && huge===null)throw Error('缺少超大魔方记录');
     if(data.version>=2){
-      const type=data.values['cube-puzzle-type'];if(type!==null&&!['normal','mirror','megaminx','pyraminx',...(data.version>=4?['compound']:[])].includes(type))throw Error('魔方类型无效');
+      const type=data.values['cube-puzzle-type'];if(type!==null&&!['normal','mirror','megaminx','pyraminx','ghost','square',...(data.version>=4?['compound']:[])].includes(type))throw Error('魔方类型无效');
       if(data.values['cube-types-v1']!==null){const types=typeof module!=='undefined'?require('./puzzle-models.js'):root.PuzzleTypes;types.validateStore(data.values['cube-types-v1']);}
       if(type&&type!=='normal'&&type!=='compound'&&(data.values['cube-types-v1']===null||!JSON.parse(data.values['cube-types-v1']).puzzles[type]))throw Error('缺少当前类型的存档');
     }
