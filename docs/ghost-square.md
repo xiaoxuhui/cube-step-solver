@@ -20,7 +20,7 @@ Sources: [Jaap's Square-1](https://www.jaapsch.net/puzzles/square1.htm), [Jaap's
 
 ## Playback, rendering and persistence
 
-Both kinds use the existing undo, next, run, reset, draw-to-turn, direction preview, speed and route-library controls. Their notation uses fixed mechanism directions independent of the viewing angle. Recorded native move fields, Ghost phases reconstructed from history, order banks and routes survive version-4 backup export/import. Route video runs in a separate model.
+Both kinds use the existing undo, next, run, reset, draw-to-turn, direction preview, speed and route-library controls. Their notation uses fixed mechanism directions independent of the viewing angle. Recorded native move fields, Ghost phases reconstructed from history, order banks and routes survive version-4 backup export/import. Route viewing temporarily loads the saved path into the same application interface and playback controls. Its model state stays separate; exit restores the original live workbench and camera.
 
 Restoration currently reverses the known legal operation history and stops at the first solved state. It is explicitly labelled “按记录计算还原”; it is not an arbitrary-state formula solver. Random scrambles only generate legal native moves. Blueprints export each rigid piece, including both SQ middle halves, as a static shape reference; they do not claim a tested physical mechanism.
 

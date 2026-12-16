@@ -6,8 +6,8 @@
   const models=new Map(),getModel=(t,order=3)=>{const key=t+':'+order;if(!models.has(key))models.set(key,new PuzzleModel(t,order));return models.get(key);};
   const defaults=(order=3)=>({order,base:[],records:[],cursor:0,mode:'manual',view:{x:22,y:type==='pyraminx'?-55:-32,roll:0,scale:1},prefs:{speed:4,animation:!matchMedia('(prefers-reduced-motion: reduce)').matches}});
   const current=()=>store.puzzles[type],trail=()=>[...current().base,...current().records.slice(0,current().cursor)];
-  try{const raw=localStorage.getItem('cube-types-v1');if(raw)store=P.validateStore(raw);}catch{}
-  function save(){try{localStorage.setItem('cube-types-v1',JSON.stringify(store));localStorage.setItem('cube-puzzle-type',type);}catch{message('自动保存失败，请导出存档保留当前记录。',true);}}
+  try{const raw=RouteView.storage.getItem('cube-types-v1');if(raw)store=P.validateStore(raw);}catch{}
+  function save(){try{RouteView.storage.setItem('cube-types-v1',JSON.stringify(store));RouteView.storage.setItem('cube-puzzle-type',type);}catch{message('自动保存失败，请导出存档保留当前记录。',true);}}
   function message(text,error=false){$('poly-status').textContent=text;$('poly-status').className='poly-status status'+(error?' error':'');}
   function snapshotState(){state=model.replay(trail());}
   function transform(p){const v=current().view;return rotate(rotate(rotate(p,[0,1,0],v.y*Math.PI/180),[1,0,0],v.x*Math.PI/180),[0,0,1],v.roll*Math.PI/180);}
@@ -105,7 +105,7 @@
   for(const b of root.querySelectorAll('[data-poly-view]'))b.classList.add('secondary');
   for(const b of document.querySelectorAll('button[data-puzzle-type]')){b.classList.add('secondary');b.onclick=()=>select(b.dataset.puzzleType);}
   for(const b of document.querySelectorAll('[data-mirror-order]'))b.onclick=()=>selectMirrorOrder(Number(b.dataset.mirrorOrder));
-  let savedType='normal';try{savedType=localStorage.getItem('cube-puzzle-type')||'normal';}catch{}if(savedType==='compound'){window.CubePendingCompound=true;savedType='normal';}select(savedType,true);window.addEventListener('resize',()=>{if(type!=='normal')draw();});
+  let savedType='normal';try{savedType=RouteView.storage.getItem('cube-puzzle-type')||'normal';}catch{}if(savedType==='compound'){window.CubePendingCompound=true;savedType='normal';}select(savedType,true);window.addEventListener('resize',()=>{if(type!=='normal')draw();});
   for(const kind of Object.keys(titles))RouteLibrary.register(kind,()=>{const snapshot=store.puzzles[kind];return snapshot?{snapshot,meaningful:snapshot.base.length>0||snapshot.records.length>0}:null;});
   window.SpecialPuzzleApp={select,selectOrder,loadPath:moves=>{if(window.CompoundPuzzleApp?.active)return window.CompoundPuzzleApp.loadPath(moves);if(type==='normal'||busy||playing)throw Error('请先暂停运行，再加载路线。');const records=moves.map(m=>model.normalize(m)),base=trail();model.validatePath?.([...base,...records]);if(base.length>10000||records.length>10000)throw Error('路线超过 10000 步，请先导出并拆分。');const v=current();v.base=base;v.records=records;v.cursor=0;v.mode='manual';save();render();message((['ghost','square'].includes(type)?'已按机构固定轴与切缝加载路线，':'已按当前观看方向加载路线，')+'使用原来的播放按钮执行。');},get type(){return window.CompoundPuzzleApp?.active?'compound':type;},get model(){return model;},get locked(){return busy||playing||!!window.CompoundPuzzleApp?.locked;},snapshot:()=>type==='normal'?null:JSON.parse(JSON.stringify(current())),isSolved:()=>type!=='normal'&&model.isSolved(state)};
 })();

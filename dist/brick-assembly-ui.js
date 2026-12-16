@@ -2,6 +2,7 @@
  'use strict';
  const G=BrickAssembly,$=id=>document.getElementById('brick-'+id),key='cube-existing-brick-guide-v1',esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let owned={},step=0,angle=0,playing=false,frame=0;
+ document.addEventListener('blocks-collapse',()=>{playing=false;cancelAnimationFrame(frame);$('rotate').textContent='演示中心接口转动';if($('video-host').querySelector('iframe')){$('video-host').replaceChildren();$('video').hidden=false;}});
  try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.owned&&typeof saved.owned==='object')owned=saved.owned;if(Number.isInteger(saved?.step))step=Math.max(0,Math.min(G.steps.length-1,saved.step));}catch{}
  function save(){try{localStorage.setItem(key,JSON.stringify({owned,step}));}catch{$('inventory-status').textContent='清单暂未保存，请导出清单。';}}
  function download(name,text,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}

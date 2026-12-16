@@ -3,6 +3,9 @@
   const B=BlockBlueprint,$=id=>document.getElementById('blocks-'+id),clone=v=>JSON.parse(JSON.stringify(v)),key='cube-block-blueprint-v1',names={normal:'普通魔方',huge:'超大魔方',mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔',ghost:'鬼魔方',square:'SQ'},esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const ink=c=>{const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722<140?'#f3f6ff':'#151b29';};
   let data=null,initial=null,step=Infinity,view={x:-25,y:-35,z:0,roll:0},busy=false,epoch=0,sample=[],steps=[],unit=20;
+  const content=$('content'),toggle=$('toggle');let expanded=false;try{expanded=localStorage.getItem('cube-blocks-expanded')==='1';}catch{}
+  function expand(on){expanded=on;content.hidden=!on;toggle.textContent=on?'收起图纸':'展开图纸';toggle.setAttribute('aria-expanded',String(on));try{localStorage.setItem('cube-blocks-expanded',on?'1':'0');}catch{}if(!on){document.dispatchEvent(new Event('blocks-collapse'));document.getElementById('block-blueprint').scrollIntoView({block:'nearest'});}else requestAnimationFrame(()=>{if(data)draw();});}
+  toggle.onclick=()=>expand(!expanded);content.hidden=!expanded;toggle.textContent=expanded?'收起图纸':'展开图纸';toggle.setAttribute('aria-expanded',String(expanded));
   const note=(text,error=false)=>{$('status').textContent=text;$('status').className='status'+(error?' error':'');};
   function save(){if(!data)return;try{localStorage.setItem(key,JSON.stringify({data,initial,step:Number.isFinite(step)?step:null,unit}));return true;}catch{note('图纸仍可查看；浏览器空间不足，刷新前请导出图纸。',true);return false;}}
   function showParts(){if(data.parametric)return sample;return data.parts.filter(p=>step===Infinity||steps.indexOf(Number(p.position[1].toFixed(8)))<step);}
