@@ -1,0 +1,270 @@
+{
+  "time": "2026-12-24T04:24:15.831Z",
+  "results": [
+    {
+      "type": "megaminx",
+      "order": 3,
+      "reverse": false,
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "order": 3,
+      "reverse": true,
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "order": 5,
+      "reverse": false,
+      "expected": {
+        "index": 14,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "order": 5,
+      "reverse": true,
+      "expected": {
+        "index": 14,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "order": 3,
+      "reverse": false,
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "order": 3,
+      "reverse": true,
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "order": 3,
+      "reverse": false,
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "order": 3,
+      "reverse": true,
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "order": 5,
+      "reverse": false,
+      "expected": {
+        "index": 18,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "order": 5,
+      "reverse": true,
+      "expected": {
+        "index": 18,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "order": 3,
+      "reverse": false,
+      "expected": {
+        "index": 10,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "order": 3,
+      "reverse": true,
+      "expected": {
+        "index": 10,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "order": 4,
+      "reverse": false,
+      "expected": {
+        "index": 13,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "order": 4,
+      "reverse": true,
+      "expected": {
+        "index": 13,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "order": 3,
+      "reverse": false,
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "order": 3,
+      "reverse": true,
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 1,
+      "reverse": false,
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 1,
+      "reverse": true,
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 1,
+      "reverse": false,
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 1,
+      "reverse": true,
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 1,
+      "reverse": false,
+      "expected": {
+        "index": 2,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 1,
+      "reverse": true,
+      "expected": {
+        "index": 2,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 2,
+      "reverse": false,
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "type": "square",
+      "order": 2,
+      "reverse": true,
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "compound",
+      "order": 3,
+      "reverse": false,
+      "expected": {
+        "body": 0,
+        "axis": "X",
+        "layer": 2,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "type": "compound",
+      "order": 3,
+      "reverse": true,
+      "expected": {
+        "body": 0,
+        "axis": "X",
+        "layer": 2,
+        "turns": 1
+      },
+      "pass": true
+    }
+  ],
+  "errors": []
+}
