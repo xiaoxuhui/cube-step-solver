@@ -16,7 +16,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
     const second=SurfaceGestures.crossedTile(fr,a,b,first,h=>g.a.tile(h));
     if(!second)continue;if(oldSecond.key!==second.key&&skips.length<12)skips.push({first:first.key,second:second.key,old:oldSecond.key});const direct=expected[first.key+':'+second.key],reverse=expected[second.key+':'+first.key],move=direct||reverse&&{...reverse,turns:-reverse.turns};if(!move)continue;
     if(oldSecond.key===second.key)continue;
-    let oldMove=g.a.pairMove(first,oldSecond);if(oldMove&&JSON.stringify(oldMove)===JSON.stringify(move))continue;
+    const model=SpecialPuzzleApp.model,oldMove=NativePair.nativeTurn(first,oldSecond,model.moves.map((s,index)=>({index,axis:s.axis,angle:s.angle,size:model.slots.filter(s.select).length,contains:t=>s.select(t.slot)})));if(oldMove&&JSON.stringify(oldMove)===JSON.stringify(move))continue;
     let reference;for(let i=1;i<=800;i++){const t=tile([a[0]+(b[0]-a[0])*i/800,a[1]+(b[1]-a[1])*i/800]);if(t&&t.key!==first.key){reference=t;break;}}if(reference?.key!==second.key)continue;
     const key=first.key+':'+second.key;if(seen.has(key))continue;seen.add(key);found.push({a,b,first:first.key,second:second.key,skippedTo:oldSecond.key,expected:move,oldMove});if(found.length===3)return found;
    }

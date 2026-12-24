@@ -21,12 +21,12 @@ function crossedTile(frame,a,b,first,makeTile){
   const px=p[0]-a[0],py=p[1]-a[1],t=(px*ey-py*ex)/den,u=(px*dy-py*dx)/den;
   if(t>0&&t<1&&u>=-1e-10&&u<=1+1e-10)cuts.push(t);
  }
- cuts.sort((x,y)=>x-y);
+ cuts.sort((x,y)=>x-y);const end=pick(frame,...b,0),endTile=end&&makeTile(end);
  for(let i=1;i<cuts.length;i++){
   if(cuts[i]-cuts[i-1]<1e-12)continue;const t=(cuts[i]+cuts[i-1])/2,hit=pick(frame,a[0]+dx*t,a[1]+dy*t,0),tile=hit&&makeTile(hit);
-  if(tile&&tile.key!==first.key)return tile;
+  if(tile&&tile.key!==first.key)return endTile?.key===tile.key?endTile:tile;
  }
- const end=pick(frame,...b,0),tile=end&&makeTile(end);return tile&&tile.key!==first.key?tile:null;
+ return endTile&&endTile.key!==first.key?endTile:null;
 }
 class SurfaceGesture{
  constructor(adapter){this.a=adapter;adapter.canvas.surfaceGesture=this;this.active=false;this.frame=null;this.stroke=null;this.pending=null;const bar=document.createElement('div');bar.className='surface-gesture-tools';bar.innerHTML='<button type="button" class="secondary" id="'+adapter.prefix+'draw-turn" aria-pressed="false">手动画线转动</button><p class="hint">开启后按住划过两个实际格子（可以跨面）：第二格确定并锁定转层，松开执行。Esc 取消。退出后拖动调整视角。</p>';adapter.anchor.after(bar);this.bar=bar;this.button=bar.querySelector('button');this.status=document.createElement('p');this.status.className='surface-gesture-status hint';this.status.id=adapter.prefix+'draw-status';this.status.setAttribute('role','status');adapter.canvas.after(this.status);this.button.onclick=()=>this.setActive(!this.active);
