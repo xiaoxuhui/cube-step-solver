@@ -33,15 +33,15 @@
   <script src="compound-model.js?v=surface1" defer></script>
   <script src="compound-kinematics.js?v=surface1" defer></script>
   <script src="depth-view.js?v=ghostsq1" defer></script>
-  <script src="surface-gesture.js?v=directionfix1" defer></script>
+  <script src="surface-gesture.js?v=pathhit1" defer></script>
   <script src="route-playback.js?v=mainview1" defer></script>
   <script src="route-view.js?v=mainview1" defer></script>
   <script src="route-library.js?v=mainview1" defer></script>
-  <script src="manual-motion.js?v=directionfix1" defer></script>
+  <script src="manual-motion.js?v=pathhit1" defer></script>
   <script src="huge-app.js?v=mainview1" defer></script>
   <script src="app.js?v=mainview1" defer></script>
-  <script src="puzzle-types.js?v=directionfix1" defer></script>
-  <script src="compound-ui.js?v=directionfix1" defer></script>
+  <script src="puzzle-types.js?v=pathhit1" defer></script>
+  <script src="compound-ui.js?v=pathhit1" defer></script>
   <script src="formula-input.js?v=ghostsq1" defer></script>
   <script src="block-model.js?v=ghostsq1" defer></script>
   <script src="block-ui.js?v=mainview1" defer></script>
@@ -124,7 +124,7 @@
     <section id="route-library" class="panel route-library" aria-labelledby="route-library-title"><div class="panel-heading"><h2 id="route-library-title">路线库</h2><div class="route-library-tools"><button id="backup-export-clear" class="secondary" type="button">导出并清空路线库</button><span id="route-library-count" class="tag">0 条</span></div></div><div class="route-library-options"><label class="animation-control"><input id="route-auto-save" type="checkbox">自动保存旧路线到路线库</label><div class="route-maintenance"><button id="route-save-current" class="secondary" type="button">加入当前路径</button><button id="route-convert-parallel" class="secondary" type="button">转换为并行并保存</button><button id="route-merge-duplicates" class="secondary" type="button">合并重复路线</button><button id="route-clear-all" class="text-button" type="button">清空路线库</button></div></div><p class="hint">“加入当前路径”保存整条移动路线；“查看”临时加载保存路线，用原来的播放按钮操作，退出后返回当前魔方；“加载”按各类型的方向规则将整条路线加载到当前魔方，用原来的播放按钮执行。“转换为并行并保存”会保留转换前路线，并保存合并后的并行路线。自动入库默认关闭，导出包含已保存路线。</p><p id="route-library-status" class="status" role="status" aria-live="polite"></p><button id="backup-clear-verify" class="secondary" type="button" hidden>选择刚导出的文件并清空路线库</button><input id="backup-clear-file" type="file" accept="application/json,.json" hidden><div id="route-library-list" class="route-library-list"></div></section>
 <section id="page-recorder" class="panel" aria-labelledby="record-title"><h2 id="record-title">页面录像</h2><p class="hint">录下所选画面的魔方播放、页面滚动与鼠标点击。开始时选择当前标签页、窗口或屏幕，停止后导出视频。</p><div class="record-tools"><button id="record-start" class="primary" type="button">开始页面录像</button><button id="record-stop" class="secondary" type="button" disabled>停止并导出</button><a id="record-download" class="secondary" hidden>再次下载录像</a></div><label class="animation-control"><input id="record-effects" type="checkbox" checked>显示本页鼠标位置和点击提示</label><p id="record-status" class="status" role="status">录像在设备上生成，文件名自动包含时间和唯一编号。</p></section>
     <section class="panel" aria-label="存档备份"><h2>存档备份</h2><button id="backup-export" type="button">导出存档</button> <label>导入存档 <input id="backup-import" type="file" accept="application/json,.json"></label><p id="backup-status" role="status" aria-live="polite"></p></section>
-    <footer><span>一步一转，直到所有非黑色格子归位。</span><span>颜色和还原计算均在你的设备上处理。</span></footer>
+    <footer><span>一步一转，直到所有非黑色格子归位。</span><span>颜色和还原计算均在你的设备上处理。</span><a href="gesture-check.html" style="color:inherit">手动画线专项测试</a></footer>
   </main>
 </body>
 </html>
