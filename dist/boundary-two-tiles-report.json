@@ -1,0 +1,173 @@
+{
+  "time": "2026-12-24T09:19:01.289Z",
+  "results": [
+    {
+      "type": "megaminx",
+      "a": [
+        268.7983871209193,
+        246.13375077835104
+      ],
+      "b": [
+        269.83366330132935,
+        249.9974540835073
+      ],
+      "first": "2",
+      "second": "7",
+      "skippedTo": "21",
+      "expected": {
+        "index": 20,
+        "turns": 1
+      },
+      "oldMove": {
+        "index": 21,
+        "turns": 1
+      },
+      "actual": {
+        "second": "7",
+        "move": {
+          "index": 20,
+          "turns": 1
+        }
+      },
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "a": [
+        287.4925792051906,
+        247.51939622286224
+      ],
+      "b": [
+        287.4925792051906,
+        251.51939622286224
+      ],
+      "first": "3",
+      "second": "7",
+      "skippedTo": "25",
+      "expected": {
+        "index": 24,
+        "turns": -1
+      },
+      "oldMove": {
+        "index": 25,
+        "turns": -1
+      },
+      "actual": {
+        "second": "7",
+        "move": {
+          "index": 24,
+          "turns": -1
+        }
+      },
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "a": [
+        296.7731382949214,
+        190.3369699301185
+      ],
+      "b": [
+        294.7731382949214,
+        193.80107154525624
+      ],
+      "first": "8",
+      "second": "4",
+      "skippedTo": "0",
+      "expected": {
+        "index": 18,
+        "turns": -1
+      },
+      "oldMove": null,
+      "actual": {
+        "second": "4",
+        "move": {
+          "index": 18,
+          "turns": -1
+        }
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "a": [
+        210.4174233509063,
+        232.28937642134755
+      ],
+      "b": [
+        209.38214717049618,
+        236.15307972650382
+      ],
+      "first": "2",
+      "second": "1",
+      "skippedTo": "0",
+      "expected": {
+        "index": 18,
+        "turns": 1
+      },
+      "oldMove": null,
+      "actual": {
+        "second": "1",
+        "move": {
+          "index": 18,
+          "turns": 1
+        }
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "a": [
+        243.87577162049334,
+        231.4239920493168
+      ],
+      "b": [
+        241.87577162049334,
+        234.88809366445454
+      ],
+      "first": "3",
+      "second": "2",
+      "skippedTo": "1",
+      "expected": {
+        "index": 26,
+        "turns": 1
+      },
+      "oldMove": null,
+      "actual": {
+        "second": "2",
+        "move": {
+          "index": 26,
+          "turns": 1
+        }
+      },
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "a": [
+        241.79699007196515,
+        236.44261465698452
+      ],
+      "b": [
+        242.83226625237526,
+        232.57891135182825
+      ],
+      "first": "1",
+      "second": "2",
+      "skippedTo": "3",
+      "expected": {
+        "index": 18,
+        "turns": -1
+      },
+      "oldMove": null,
+      "actual": {
+        "second": "2",
+        "move": {
+          "index": 18,
+          "turns": -1
+        }
+      },
+      "pass": true
+    }
+  ]
+}

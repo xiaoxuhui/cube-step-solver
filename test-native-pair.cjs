@@ -24,3 +24,13 @@ test('compound pairs follow the local frame of a body carried by a previous turn
 test('a single square and equally close distinct native axes cannot force a move',()=>{
  const a={key:'a',center:[0,0,0],normal:[0,0,1]},b={key:'b',center:[1,1,0],normal:[0,0,1]},layers=[[1,0,0],[0,1,0]].map((axis,index)=>({index,axis,angle:-Math.PI/2,contains:()=>true,size:1}));assert.equal(N.nativeTurn(a,a,layers),null);assert.equal(N.nativeTurn(a,b,layers),null);
 });
+test('exact boundary tracing keeps the first crossed tile even when it is much narrower than a pixel',()=>{
+ const S=require('./dist/surface-gesture'),face=(key,l,r,z=1)=>({key,points:[[l,-1,z],[r,-1,z],[r,1,z],[l,1,z]],world:[[l,-1,z],[r,-1,z],[r,1,z],[l,1,z]]}),frame={faces:[face('a',0,1),face('b',1,1.0001),face('c',1.0001,2)],project:p=>p};
+ assert.equal(S.crossedTile(frame,[.99,0],[1.5,0],{key:'a'},h=>({key:h.face.key})).key,'b');
+ assert.equal(S.crossedTile(frame,[1.5,0],[.99,0],{key:'c'},h=>({key:h.face.key})).key,'b');
+ assert.equal(S.crossedTile(frame,[.5,0],[.8,0],{key:'a'},h=>({key:h.face.key})),null);
+});
+test('boundary tracing skips hidden surfaces and internal cuts in contact order',()=>{
+ const S=require('./dist/surface-gesture'),face=(key,l,r,z)=>({key,points:[[l,-1,z],[r,-1,z],[r,1,z],[l,1,z]],world:[[l,-1,z],[r,-1,z],[r,1,z],[l,1,z]]}),frame={faces:[face('a',0,1,2),face('hidden',.9,1.2,1),face('cut',1,1.2,3),face('b',1.2,2,2)],project:p=>p};
+ assert.equal(S.crossedTile(frame,[.95,0],[1.5,0],{key:'a'},h=>h.face.key==='cut'?null:{key:h.face.key}).key,'b');
+});
