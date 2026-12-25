@@ -1,0 +1,246 @@
+{
+  "time": "2026-12-25T10:07:28.019Z",
+  "results": [
+    {
+      "mode": "layer",
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 8,
+        "turns": 1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 8,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "layer",
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 8,
+        "turns": 1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 8,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 2,
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 2,
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 3,
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 10,
+        "turns": 1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 10,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 3,
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 10,
+        "turns": 1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 10,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 4,
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 12,
+        "turns": 1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 12,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 4,
+      "a": 46,
+      "b": 47,
+      "expected": {
+        "index": 12,
+        "turns": 1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 12,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "layer",
+      "a": 3,
+      "b": 2,
+      "expected": {
+        "index": 26,
+        "turns": 1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 26,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "layer",
+      "a": 3,
+      "b": 2,
+      "expected": {
+        "index": 26,
+        "turns": 1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 26,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 3,
+      "a": 3,
+      "b": 2,
+      "expected": {
+        "index": 20,
+        "turns": -1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 20,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 3,
+      "a": 3,
+      "b": 2,
+      "expected": {
+        "index": 20,
+        "turns": -1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 20,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "selected",
+      "index": 27,
+      "a": 3,
+      "b": 2,
+      "expected": {
+        "index": 27,
+        "turns": 1
+      },
+      "reverse": false,
+      "actual": {
+        "index": 27,
+        "turns": 1
+      },
+      "pass": true
+    },
+    {
+      "mode": "selected",
+      "index": 27,
+      "a": 3,
+      "b": 2,
+      "expected": {
+        "index": 27,
+        "turns": 1
+      },
+      "reverse": true,
+      "actual": {
+        "index": 27,
+        "turns": -1
+      },
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 2,
+      "a": 3,
+      "b": 2,
+      "expected": null,
+      "reverse": false,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "mode": "wide",
+      "depth": 2,
+      "a": 3,
+      "b": 2,
+      "expected": null,
+      "reverse": true,
+      "actual": null,
+      "pass": true
+    }
+  ],
+  "errors": []
+}

@@ -51,16 +51,27 @@ function nativeTurn(a,b,layers){
  if(tied)return null;
  return {index:best.index,turns:Math.sign(best.alignment)*Math.sign(best.angle)};
 }
-function puzzleTurn(model,state,a,b){
+const catalogs=new WeakMap();
+function catalog(model){
+ if(catalogs.has(model))return catalogs.get(model);
+ const result=model.moves.flatMap((spec,index)=>spec.pair?[]:[Object.freeze({index,name:spec.name,label:spec.label,axis:spec.axis,angle:spec.angle,kind:spec.kind||(spec.wide?'wide':spec.tip?'tip':'layer'),depth:spec.depth||1,span:spec.span||[spec.depth||1,spec.depth||1],inner:!!spec.inner,vertex:spec.vertex,face:spec.face,size:model.slots.filter(s=>spec.select(s.movingSlot||s)).length,contains:t=>spec.select(t.slot)})]);
+ catalogs.set(model,Object.freeze(result));return catalogs.get(model);
+}
+function allowedLayers(model,options={}){
+ const all=catalog(model),mode=options.mode||'auto';
+ if(mode==='layer')return all.filter(l=>l.kind!=='wide');
+ if(mode==='wide')return all.filter(l=>l.kind==='wide'&&(!Number.isInteger(options.depth)||l.depth===options.depth));
+ if(mode==='selected')return all.filter(l=>l.index===options.index);
+ return all;
+}
+function puzzleTurn(model,state,a,b,options={}){
  if(!a||!b)return null;
  let specs=model.moves.map((spec,index)=>({index,spec})).filter(({spec})=>!spec.pair);
  // A ring stroke selects U/D. A stroke across rings or the middle selects /.
  if(model.type==='square')specs=specs.filter(({index})=>a.slot.layer===b.slot.layer&&a.slot.layer<2?index===a.slot.layer:index===2);
- // A valid independent layer must not be displaced by a wider multi-layer
- // operation merely because the latter has a closer contact tangent.
- if(['megaminx','pyraminx'].includes(model.type)){const single=specs.filter(({spec})=>!spec.wide&&spec.select(a.slot)&&spec.select(b.slot));if(single.length)specs=single;}
+ if(['megaminx','pyraminx'].includes(model.type)){const layers=allowedLayers(model,options);return a.contact&&b.contact?contactTurn(a,b,layers):nativeTurn(a,b,layers);}
  const layers=specs.map(({index,spec})=>({index,axis:model.axisFor?.(state,{index,turns:1})||spec.axis,angle:spec.angle,contains:t=>spec.select(t.slot),size:model.slots.filter(s=>spec.select(s.movingSlot||s)).length,preference:spec.ghostPhase?(model.aligned(state)?-1:1):0}));
- return ['megaminx','pyraminx'].includes(model.type)&&a.contact&&b.contact?contactTurn(a,b,layers):nativeTurn(a,b,layers);
+ return nativeTurn(a,b,layers);
 }
 function compoundTile(model,state,face){return {key:face.id+':'+face.normal.join(','),center:face.piece.p,normal:face.normal,owners:model.slots[face.id].owners,label:'块 '+face.id};}
 function compoundTurn(model,state,a,b,preferred){
@@ -72,5 +83,5 @@ function compoundTurn(model,state,a,b,preferred){
  const move=root.SurfaceGestures.tileTurn(local(a),local(b),[n,n,n]);
  return move?{body,...move}:null;
 }
-const api={tile,nativeTurn,contactFrame,contactTurn,puzzleTurn,compoundTile,compoundTurn};if(typeof module==='object'){root.SurfaceGestures??=require('./surface-gesture.js');module.exports=api;}root.NativePair=api;
+const api={tile,nativeTurn,contactFrame,contactTurn,catalog,allowedLayers,puzzleTurn,compoundTile,compoundTurn};if(typeof module==='object'){root.SurfaceGestures??=require('./surface-gesture.js');module.exports=api;}root.NativePair=api;
 })(typeof window==='undefined'?globalThis:window);
