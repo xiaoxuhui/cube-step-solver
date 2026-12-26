@@ -9,13 +9,13 @@ test('ghost uses phase moves before alignment and native quarter turns after ali
  const m=new PuzzleModel('ghost',3),s=m.initial(),[a,b]=pair(m,s,19,20);assert.deepEqual(N.puzzleTurn(m,s,a,b),{index:10,turns:1});assert.equal(m.moves[10].ghostPhase,true);assert.throws(()=>m.validateMove(s,{index:1,turns:1}),/错层/);
  const aligned=m.replay(m.alignmentPlan(s)),[x,y]=pair(m,aligned,106,112);assert.deepEqual(N.puzzleTurn(m,aligned,x,y),{index:1,turns:1});assert.doesNotThrow(()=>m.validateMove(aligned,{index:1,turns:1}));
 });
-test('SQ distinguishes rings, slash, blocked cuts, and ignores internal radial surfaces',()=>{
- const m=new PuzzleModel('square',1),s=m.initial(),[a,b]=pair(m,s,3,4);assert.deepEqual(N.puzzleTurn(m,s,a,b),{index:0,turns:1});const [x,y]=pair(m,s,3,47);assert.deepEqual(N.puzzleTurn(m,s,x,y),{index:2,turns:-1});assert.equal(N.tile(m.polygons(s).find(p=>p.goal===null),'internal'),null);
+test('SQ distinguishes rings, slash, blocked cuts, and selectable solid radial surfaces',()=>{
+ const m=new PuzzleModel('square',1),s=m.initial(),[a,b]=pair(m,s,3,4);assert.deepEqual(N.puzzleTurn(m,s,a,b),{index:0,turns:1});const [x,y]=pair(m,s,3,47);assert.deepEqual(N.puzzleTurn(m,s,x,y),{index:2,turns:-1});assert(N.tile(m.polygons(s).find(p=>p.goal===null),'solid middle face'));
  assert.throws(()=>m.validateMove(m.apply(s,{index:0,turns:2}),{index:2,turns:1}),/切缝/);
  assert.deepEqual(m.apply(m.apply(s,{index:2,turns:1}),{index:2,turns:-1}),s);
 });
-test('internal ghost cuts cannot become the second square',()=>{
- const m=new PuzzleModel('ghost',3);assert.equal(N.tile(m.polygons(m.initial()).find(p=>p.metal===false),'cut'),null);
+test('physical ghost cut faces can become a touched square',()=>{
+ const m=new PuzzleModel('ghost',3);assert(N.tile(m.polygons(m.initial()).find(p=>p.metal===false),'solid cut face'));
 });
 test('compound pairs follow the local frame of a body carried by a previous turn',()=>{
  const m=new C.CompoundModel(C.presets.double),s=m.apply(m.initial(),{body:0,axis:'X',layer:2,turns:1}),body=1,f=m.frame(s,body),world=local=>f.center.map((v,i)=>v+f.basis.reduce((sum,a,j)=>sum+a[i]*local[j],0)),a={key:'a',center:world([1,1,1]),normal:f.basis[2],owners:[body]},b={key:'b',center:world([1,0,1]),normal:f.basis[2],owners:[body]};

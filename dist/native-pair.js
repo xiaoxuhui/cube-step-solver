@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mean=ps=>[0,1,2].map(i=>ps.reduce((s,p)=>s+p[i],0)/ps.length);
-function tile(face,label,contact){if(face.metal===false||face.goal===null)return null;return {key:String(face.slot),center:mean(face.world||face.poly),normal:face.normal,slot:face.movingSlot,...(contact?{contact:[...contact]}:{}),label:label+' · 格 '+(face.slot+1)};}
+function tile(face,label,contact){const points=face?.world||face?.poly;if(!face?.movingSlot||!Array.isArray(points)||points.length<3)return null;return {key:String(face.slot),center:mean(points),normal:face.normal,slot:face.movingSlot,...(contact?{contact:[...contact]}:{}),label:label+' · 格 '+(face.slot+1)};}
 const length=v=>Math.hypot(...v),mul=(v,s)=>v.map(x=>x*s),add=(a,b)=>a.map((v,i)=>v+b[i]),tangent=(v,n)=>sub(v,mul(n,dot(v,n)));
 function vectorTurn(v,u,angle){const c=Math.cos(angle),s=Math.sin(angle);return add(add(mul(v,c),mul(cross(u,v),s)),mul(u,dot(u,v)*(1-c)));}
 // Unfold the second touched face onto the first around their actual 3D hinge.

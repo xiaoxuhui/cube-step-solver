@@ -51,6 +51,12 @@
       let boxes=[{lo:this.dims.map(n=>-n),hi:[...this.dims]}];
       for(const m of path){const a=this.axisIndex(m.axis),c=2*m.layer-this.dims[a]+1,next=[];for(const b of boxes){const low=Math.max(b.lo[a],c-1),high=Math.min(b.hi[a],c+1);if(low>=high){next.push(b);continue;}if(b.lo[a]<low){const hi=[...b.hi];hi[a]=low;next.push({lo:[...b.lo],hi});}if(high<b.hi[a]){const lo=[...b.lo];lo[a]=high;next.push({lo,hi:[...b.hi]});}let lo=[...b.lo],hi=[...b.hi];lo[a]=low;hi[a]=high;for(let j=0;j<(m.turns+4)%4;j++){const p=quarter(lo,m.axis),q=quarter(hi,m.axis);lo=p.map((v,i)=>Math.min(v,q[i]));hi=p.map((v,i)=>Math.max(v,q[i]));}next.push({lo,hi});}boxes=next;}this.bodyCache={id,boxes};return boxes;
     }
+    blackSurfaceCells(path=this.shapePath,cutBoxes=null){
+      const id=JSON.stringify([path,cutBoxes]);if(this.blackSurfaceCache?.id===id)return this.blackSurfaceCache.cells;
+      const boxes=cutBoxes||this.bodyBoxes(path),coloured=new Set(this.shapeGeometry(path).map(g=>key(g.p,g.n))),seen=new Set(),cells=[];
+      for(const box of boxes)for(let a=0;a<3;a++)for(const sign of [-1,1]){const b=(a+1)%3,c=(a+2)%3,n=[0,0,0];n[a]=sign;for(let u=box.lo[b]+1;u<box.hi[b];u+=2)for(let v=box.lo[c]+1;v<box.hi[c];v+=2){const p=[0,0,0];p[a]=(sign>0?box.hi[a]:box.lo[a])-sign;p[b]=u;p[c]=v;const k=key(p,n);if(coloured.has(k)||seen.has(k))continue;seen.add(k);const neighbour=p.map((v,i)=>v+2*n[i]);if(!cutBoxes&&boxes.some(box=>neighbour.every((v,i)=>v>box.lo[i]&&v<box.hi[i])))continue;cells.push({p,n:[...n],solid:true});}}
+      this.blackSurfaceCache={id,cells};return cells;
+    }
     normalize(move){
       if(typeof move==='string'){
         const t={R:['X',1],L:['X',-1],U:['Y',1],D:['Y',-1],F:['Z',1],B:['Z',-1]}[move[0]];
