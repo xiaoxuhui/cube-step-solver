@@ -14,7 +14,7 @@
   }
   function onPlane(r,axis,coordinate){if(Math.abs(r.direction[axis])<1e-10)return null;const t=(coordinate-r.origin[axis])/r.direction[axis];return t>0?{point:r.origin.map((x,i)=>x+t*r.direction[i]),t}:null;}
   function hit(x,y,dims,v,layout){const tolerance=3*Math.max(...dims)/(layout.huge?Math.min(layout.w*.29,115)*(v.scale||1):90*(v.scale||1)),r=ray(x,y,dims,v,layout);let best=null;for(let a=0;a<3;a++)for(const sign of [-1,1]){const p=onPlane(r,a,sign*dims[a]);if(!p||p.point.some((x,i)=>i!==a&&Math.abs(x)>dims[i]+tolerance+1e-8))continue;if(!best||p.t<best.t){const normal=[0,0,0];normal[a]=sign;best={...p,point:p.point.map((v,i)=>i===a?v:Math.max(-dims[i],Math.min(dims[i],v))),normal,axis:a,coordinate:sign*dims[a]};}}return best;}
-  function gesture(start,x,y,dims,v,layout,path){const end=onPlane(ray(x,y,dims,v,layout),start.axis,start.coordinate);if(!end)return null;const d=end.point.map((n,i)=>n-start.point[i]),n=start.normal,c=[n[1]*d[2]-n[2]*d[1],n[2]*d[0]-n[0]*d[2],n[0]*d[1]-n[1]*d[0]],sizes=c.map(Math.abs),axis=sizes.indexOf(Math.max(...sizes)),other=Math.max(...sizes.filter((_,i)=>i!==axis));if(sizes[axis]<1e-7||Math.abs(sizes[axis]-other)<1e-7)return null;if(path)path.faces=[[['L','R'],['D','U'],['B','F']][start.axis][n[start.axis]>0?1:0]];return {axis:axes[axis],layer:Math.max(0,Math.min(dims[axis]-1,Math.round((start.point[axis]+dims[axis]-1)/2))),turns:dims[(axis+1)%3]===dims[(axis+2)%3]?-Math.sign(c[axis]):2};}
+  function gesture(start,x,y,dims,v,layout,path){const end=onPlane(ray(x,y,dims,v,layout),start.axis,start.coordinate);if(!end)return null;const d=end.point.map((n,i)=>n-start.point[i]),n=start.normal,c=[n[1]*d[2]-n[2]*d[1],n[2]*d[0]-n[0]*d[2],n[0]*d[1]-n[1]*d[0]],sizes=c.map(Math.abs),axis=sizes.indexOf(Math.max(...sizes)),other=Math.max(...sizes.filter((_,i)=>i!==axis));if(sizes[axis]<1e-7||Math.abs(sizes[axis]-other)<1e-7)return null;if(path)path.faces=[[['L','R'],['D','U'],['B','F']][start.axis][n[start.axis]>0?1:0]];return {axis:axes[axis],layer:Math.max(0,Math.min(dims[axis]-1,Math.round((start.point[axis]+dims[axis]-1)/2))),turns:(dims[(axis+1)%3]-dims[(axis+2)%3])%2===0?-Math.sign(c[axis]):2};}
   function pickCell(x,y,dims,v,layout){
     const p=hit(x,y,dims,v,layout);if(!p)return null;
     const [X,Y,Z]=dims,[a,b,c]=p.point,n=p.normal;
@@ -23,7 +23,14 @@
     const shape={F:[Y,X],B:[Y,X],R:[Y,Z],L:[Y,Z],U:[Z,X],D:[Z,X]}[face];
     return {face,row:Math.max(0,Math.min(shape[0]-1,Math.floor(rc[0]))),col:Math.max(0,Math.min(shape[1]-1,Math.floor(rc[1])))};
   }
-  function touchedTile(x,y,model,v,layout){const cell=pickCell(x,y,model.dims,v,layout);if(!cell)return null;const g=model.geometry?model.geometry(cell.face,cell.row,cell.col):model.cells[model.offsets[cell.face]+cell.row*model.shapes[cell.face][1]+cell.col];return {label:cell.face+'面第'+(cell.row+1)+'行第'+(cell.col+1)+'格',key:cell.face+':'+cell.row+':'+cell.col,cell:g.p.map((n,i)=>(n+model.dims[i]-1)/2),normal:g.n};}
+  function pickModel(x,y,model,v,layout){
+    if(!model.shapeMode)return pickCell(x,y,model.dims,v,layout);
+    const r=ray(x,y,model.dims,v,layout);let nearest=null,body=Infinity;
+    for(const b of model.bodyBoxes())for(let a=0;a<3;a++)for(const sign of [-1,1]){const h=onPlane(r,a,sign>0?b.hi[a]:b.lo[a]);if(h&&h.point.every((p,i)=>i===a||p>=b.lo[i]-1e-8&&p<=b.hi[i]+1e-8))body=Math.min(body,h.t);}
+    model.displayCells.forEach((g,i)=>{const a=g.n.findIndex(n=>n),h=onPlane(r,a,g.p[a]+g.n[a]);if(r.direction[a]*g.n[a]>=0||!h||h.point.some((p,j)=>j!==a&&Math.abs(p-g.p[j])>1+1e-8)||nearest&&h.t>=nearest.t)return;nearest={...h,face:g.face,row:g.row,col:g.col,index:i,normal:g.n,axis:a,coordinate:g.p[a]+g.n[a]};});
+    return nearest&&nearest.t<=body+1e-7?nearest:null;
+  }
+  function touchedTile(x,y,model,v,layout){const cell=pickModel(x,y,model,v,layout);if(!cell)return null;const g=model.shapeMode?model.displayCells[cell.index]:model.geometry?model.geometry(cell.face,cell.row,cell.col):model.cells[model.offsets[cell.face]+cell.row*model.shapes[cell.face][1]+cell.col];return {label:cell.face+'面第'+(cell.row+1)+'行第'+(cell.col+1)+'格',key:cell.face+':'+cell.row+':'+cell.col,cell:g.p.map((n,i)=>(n+model.dims[i]-1)/2),normal:g.n};}
   class ManualMotion{
     constructor(a){
       this.a=a;this.records=[];this.cursor=0;this.active=false;this.working=false;this.stroke=null;this.pending=null;this.playing=false;this.runEpoch=0;this.resetPending=false;this.resetting=false;
@@ -64,15 +71,15 @@
     setActive(on){if(on)this.setPaintActive(false);this.cancelStroke();this.active=on;this.a.scene.classList.toggle('draw-mode',on);this.$('draw-turn').setAttribute('aria-pressed',String(on));this.$('draw-turn').textContent=on?'退出画线转动（Esc）':'手动画线转动一层';this.message(on?'画线模式：在魔方面上按住画线，松开后转动；Esc 取消。':'已退出画线模式，可以拖动观看魔方。');this.draw();}
     setPaintActive(on){if(!this.paintButton)return;if(on&&this.active)this.setActive(false);this.paintStroke=null;this.paintActive=on;this.paintButton.setAttribute('aria-pressed',String(on));this.paintButton.textContent=on?'退出魔方涂色（Esc）':'在魔方上涂色';this.$('scene-palette').hidden=!on;this.a.scene.classList.toggle('paint-mode',on);this.message(on?'选择颜色后，直接点击三维魔方格子；拖动调整视角，Esc 退出。':'已退出魔方涂色。');}
     paintPointer(type,e){e.stopImmediatePropagation();e.preventDefault();const a=this.a;if(!a.model()||a.locked()||this.working){this.paintStroke=null;return;}const rect=a.scene.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-      if(type==='pointerdown'){if(e.button!==0||this.paintStroke)return;const cell=pickCell(x,y,a.model().dims,a.view(),this.layout());this.paintStroke={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragged:false,cell};a.scene.setPointerCapture(e.pointerId);}
+      if(type==='pointerdown'){if(e.button!==0||this.paintStroke)return;const cell=pickModel(x,y,a.model(),a.view(),this.layout());this.paintStroke={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragged:false,cell};a.scene.setPointerCapture(e.pointerId);}
       else if(this.paintStroke?.id===e.pointerId){const s=this.paintStroke;if(type==='pointercancel'){this.paintStroke=null;return;}if(Math.hypot(e.clientX-s.x,e.clientY-s.y)>6)s.dragged=true;if(type==='pointermove'&&s.dragged){a.setView(rotateView(rotateView(a.view(),'Y',(e.clientX-s.lastX)*.5),'X',-(e.clientY-s.lastY)*.5));s.lastX=e.clientX;s.lastY=e.clientY;}if(type==='pointerup'){this.paintStroke=null;if(a.scene.hasPointerCapture(e.pointerId))a.scene.releasePointerCapture(e.pointerId);if(!s.dragged&&s.cell){try{a.paint(s.cell);this.message('填色已自动保存，展开图与三维魔方已同步。');}catch(error){this.message(error.message);}}else a.persist();}}
     }
     cancelStroke(){const id=this.stroke?.id;this.stroke=null;if(id!==undefined&&this.a.scene.hasPointerCapture(id))this.a.scene.releasePointerCapture(id);}
     layout(){const r=this.a.scene.getBoundingClientRect();return {w:r.width,h:r.height,huge:!!this.a.huge};}
     pointer(type,e){if(this.paintActive)return this.paintPointer(type,e);if(!this.active)return;e.stopImmediatePropagation();e.preventDefault();const a=this.a;if(!a.model()||a.locked()||this.working)return;const rect=a.scene.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-      if(type==='pointerdown'){if(this.stroke||e.button!==0)return;const start=hit(x,y,a.model().dims,a.view(),this.layout());if(!start){this.message('请从魔方的可见面上开始画线。');return;}this.stroke={id:e.pointerId,start,x,y,endX:x,endY:y,move:null,path:[[x,y]],first:touchedTile(x,y,a.model(),a.view(),this.layout())};a.scene.setPointerCapture(e.pointerId);this.message('已选第一格，碰到第二个方格后确定并锁定转层。');}
+      if(type==='pointerdown'){if(this.stroke||e.button!==0)return;const start=a.model().shapeMode?pickModel(x,y,a.model(),a.view(),this.layout()):hit(x,y,a.model().dims,a.view(),this.layout());if(!start){this.message('请从魔方的可见面上开始画线。');return;}this.stroke={id:e.pointerId,start,x,y,endX:x,endY:y,move:null,path:[[x,y]],first:touchedTile(x,y,a.model(),a.view(),this.layout())};a.scene.setPointerCapture(e.pointerId);this.message('已选第一格，碰到第二个方格后确定并锁定转层。');}
       else if(this.stroke?.id===e.pointerId){if(type==='pointercancel'){this.cancelStroke();this.message('本次画线已取消。');}
-        else{const s=this.stroke;s.endX=x;s.endY=y;s.path.push([x,y]);if(!s.second){const prev=s.path[Math.max(0,s.path.length-2)],length=Math.hypot(x-prev[0],y-prev[1]),steps=Math.max(1,Math.ceil(length/2));for(let i=1;i<=steps;i++){const q=[prev[0]+(x-prev[0])*i/steps,prev[1]+(y-prev[1])*i/steps],tile=touchedTile(...q,a.model(),a.view(),this.layout());if(s.first&&tile&&tile.key!==s.first.key){s.second=tile;s.move=root.SurfaceGestures.tileTurn(s.first,tile,a.model().dims);break;}}}if(s.move){if(!a.model().square(s.move.axis))s.move.turns=2;this.message(`${s.first.label} → ${s.second.label}；锁定 ${s.move.axis} 轴 · 第 ${s.move.layer+1} 层 · ${s.move.turns===2?'180°':s.move.turns>0?'顺时针 90°':'逆时针 90°'}（正对轴正面）`);}if(type==='pointerup'){const move=s.move;this.cancelStroke();if(move)this.move(0,[move]);else this.message(!s.second?'只碰到一个方格，未转动。':'两个格子不能确定同一转层，未转动。');}}
+        else{const s=this.stroke;s.endX=x;s.endY=y;s.path.push([x,y]);if(!s.second){const prev=s.path[Math.max(0,s.path.length-2)],length=Math.hypot(x-prev[0],y-prev[1]),steps=Math.max(1,Math.ceil(length/2));for(let i=1;i<=steps;i++){const q=[prev[0]+(x-prev[0])*i/steps,prev[1]+(y-prev[1])*i/steps],tile=touchedTile(...q,a.model(),a.view(),this.layout());if(s.first&&tile&&tile.key!==s.first.key){s.second=tile;s.move=root.SurfaceGestures.tileTurn(s.first,tile,a.model().dims);break;}}}if(s.move){if(!(a.model().canQuarter?.(s.move.axis)??a.model().square(s.move.axis)))s.move.turns=2;this.message(`${s.first.label} → ${s.second.label}；锁定 ${s.move.axis} 轴 · 第 ${s.move.layer+1} 层 · ${s.move.turns===2?'180°':s.move.turns>0?'顺时针 90°':'逆时针 90°'}（正对轴正面）`);}if(type==='pointerup'){const move=s.move;this.cancelStroke();if(move)this.move(0,[move]);else this.message(!s.second?'只碰到一个方格，未转动。':'两个格子不能确定同一转层，未转动。');}}
       }this.draw();
     }
     clear(refresh=true){this.playing=false;this.runEpoch++;this.resetPending=false;this.records=[];this.cursor=0;this.cancelStroke();if(refresh)this.update();}
@@ -114,6 +121,8 @@
     }
   }
   ManualMotion.rotateView=rotateView;
+  ManualMotion.transform=transform;
+  ManualMotion.pickModel=pickModel;
   ManualMotion.pickCell=pickCell;
   const api={transform,inverse,ray,hit,gesture,rotateView,pickCell,ManualMotion};if(typeof module==='object')module.exports=api;root.ManualMotion=ManualMotion;
 })(typeof window==='undefined'?globalThis:window);

@@ -17,7 +17,8 @@
       const model=new normalModel(dims),allowed=['w','r','g','y','o','b'];
       if(!Array.isArray(v.centers)||v.centers.length!==6||new Set(v.centers).size!==6||v.centers.some(c=>!allowed.includes(c))||!Array.isArray(v.stickers)||v.stickers.length!==model.cells.length||v.stickers.some(c=>c!==null&&c!=='k'&&!allowed.includes(c)))throw Error('普通魔方记录无效');
       if(v.ignoredColors!==undefined&&(typeof v.ignoredColors!=='string'||v.ignoredColors.length!==v.stickers.length||!/^[.wrgyob?]*$/.test(v.ignoredColors)))throw Error('忽略颜色记录无效');
-      if(v.history!==null && v.history!==undefined && (!Array.isArray(v.history)||v.history.length>10000||model.knownSolution(v.stickers.map(c=>c==='k'?'*':['U','R','F','D','L','B'][v.centers.indexOf(c)]||'?').join(''),v.history)===null))throw Error('转动记录无效');
+      model.shapeMoves(v.shapePath||[]);
+      if(v.history!==null && v.history!==undefined && (!Array.isArray(v.history)||v.history.length>10000||model.knownSolution(model.pack(v.stickers.map(c=>c==='k'?'*':['U','R','F','D','L','B'][v.centers.indexOf(c)]||'?').join(''),v.shapePath||[]),v.history)===null))throw Error('转动记录无效');
     }
     if(huge!==null){
       const v=JSON.parse(huge);if(!v||!v.state)throw Error('超大魔方记录无效');const model=hugeModel.restore(v.state);

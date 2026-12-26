@@ -4,14 +4,15 @@
   const labels={normal:'普通魔方',huge:'超大魔方',mirror:'镜面魔方',megaminx:'五魔方',pyraminx:'金字塔魔方',ghost:'鬼魔方',square:'SQ',compound:'多联体魔方'};
   const activeKeys=['cube-step-v1','cube-huge-v1','cube-huge-active','cube-types-v1','cube-puzzle-type','cube-compound-v1'];
   const clone=value=>JSON.parse(JSON.stringify(value));
-  function checkMove(move,dims){
+  function checkMove(move,dims,shape=false){
     if(typeof move==='string'){if(!/^[URFDLB]('?|2)$/.test(move))throw Error('路线转动记号无效');return;}
     const a=['X','Y','Z'].indexOf(move?.axis);
-    if(a<0||!Number.isInteger(move.layer)||move.layer<0||move.layer>=dims[a]||![-2,-1,1,2].includes(move.turns)||Math.abs(move.turns)!==2&&dims[(a+1)%3]!==dims[(a+2)%3])throw Error('路线转动无效');
+    const extent=a<0?0:shape?Math.max(...dims.filter(n=>(n-dims[a])%2===0)):dims[a],min=a<0?0:(dims[a]-extent)/2;
+    if(a<0||!Number.isInteger(move.layer)||move.layer<min||move.layer>dims[a]-1-min||![-2,-1,1,2].includes(move.turns)||Math.abs(move.turns)!==2&&(shape?(dims[(a+1)%3]-dims[(a+2)%3])%2!==0:dims[(a+1)%3]!==dims[(a+2)%3]))throw Error('路线转动无效');
   }
-  function checkJournal(journal,dims){
+  function checkJournal(journal,dims,shape=false){
     if(!journal||!Array.isArray(journal.records)||journal.records.length>100000||!Number.isInteger(journal.cursor)||journal.cursor<0||journal.cursor>journal.records.length)throw Error('路线回放位置无效');
-    let total=0;for(const group of journal.records){if(!Array.isArray(group)||!group.length||(total+=group.length)>100000)throw Error('路线分组无效');for(const move of group){if(typeof move!=='object'||move===null)throw Error('路线分组转动无效');checkMove(move,dims);}if(group.some(move=>move.axis!==group[0].axis))throw Error('路线并行组只能使用同一轴');if(new Set(group.map(move=>move.layer)).size!==group.length)throw Error('路线并行组含重复层');}
+    let total=0;for(const group of journal.records){if(!Array.isArray(group)||!group.length||(total+=group.length)>100000)throw Error('路线分组无效');for(const move of group){if(typeof move!=='object'||move===null)throw Error('路线分组转动无效');checkMove(move,dims,shape);}if(group.some(move=>move.axis!==group[0].axis))throw Error('路线并行组只能使用同一轴');if(new Set(group.map(move=>move.layer)).size!==group.length)throw Error('路线并行组含重复层');}
   }
   function checkEntry(entry){
     if(!entry||typeof entry!=='object'||!types.includes(entry.kind)||typeof entry.id!=='string'||!entry.id||entry.id.length>100||typeof entry.createdAt!=='string'||!Number.isFinite(Date.parse(entry.createdAt))||!entry.snapshot||typeof entry.snapshot!=='object')throw Error('路线条目无效');
@@ -21,8 +22,9 @@
       const allowed=['w','r','g','y','o','b'],[x,y,z]=dims;
       if(!Array.isArray(v.centers)||v.centers.length!==6||new Set(v.centers).size!==6||v.centers.some(c=>!allowed.includes(c))||!Array.isArray(v.stickers)||v.stickers.length!==2*(x*y+x*z+y*z)||v.stickers.some(c=>c!==null&&c!=='k'&&!allowed.includes(c)))throw Error('路线颜色记录无效');
       if(v.ignoredColors!==undefined&&(typeof v.ignoredColors!=='string'||v.ignoredColors.length!==v.stickers.length||!/^[.wrgyob?]*$/.test(v.ignoredColors)))throw Error('路线忽略颜色记录无效');
-      if(v.history!==null&&v.history!==undefined){if(!Array.isArray(v.history)||v.history.length>10000)throw Error('路线历史记录无效');for(const move of v.history)checkMove(move,dims);}
-      checkJournal(v.manualJournal,dims);
+      if(v.history!==null&&v.history!==undefined){if(!Array.isArray(v.history)||v.history.length>10000)throw Error('路线历史记录无效');for(const move of v.history)checkMove(move,dims,true);}
+      checkJournal(v.manualJournal,dims,true);
+      if(v.shapePath!==undefined){const C=typeof module!=='undefined'?require('./cuboid.js'):root.Cuboid;new C.CuboidModel(dims).shapeMoves(v.shapePath);}
     }else if(entry.kind==='huge'){
       const Huge=typeof module!=='undefined'?require('./huge-model.js'):root.HugeCube;const model=Huge.HugeCubeModel.restore(v.state);checkJournal(v.manualJournal,model.dims);
       if(!Array.isArray(v.centers)||v.centers.length!==6||new Set(v.centers).size!==6||v.centers.some(c=>!['w','r','g','y','o','b'].includes(c)))throw Error('路线配色无效');
@@ -37,7 +39,7 @@
   function validate(text){const data=JSON.parse(text);if(!data||data.version!==1||!Array.isArray(data.entries))throw Error('路线库格式无效');const ids=new Set();for(const entry of data.entries){checkEntry(entry);if(ids.has(entry.id))throw Error('路线编号重复');ids.add(entry.id);}return data;}
   function journal(entry){return entry.kind==='normal'||entry.kind==='huge'?entry.snapshot.manualJournal:entry.snapshot;}
   function describe(entry){const dims=entry.kind==='normal'?entry.snapshot.dimensions:entry.kind==='huge'?entry.snapshot.state.dimensions:entry.kind==='mirror'?Array(3).fill(entry.snapshot.order??3):null;return labels[entry.kind]+(entry.kind==='square'?'-'+entry.snapshot.order:'')+(['megaminx','pyraminx','ghost'].includes(entry.kind)?' · '+(entry.snapshot.order??3)+' 阶':'')+(entry.kind==='compound'?' · '+entry.snapshot.config.count+' 联 · '+entry.snapshot.config.order+' 阶 · '+(entry.snapshot.config.join==='corner'?'共角':'共边'):'')+(dims?' · '+dims.join(' × '):'');}
-  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,ignoredColors:v.ignoredColors,dimensions:v.dimensions,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{...(kind==='compound'?{config:v.config}:{}),...(['mirror','megaminx','pyraminx','ghost','square'].includes(kind)?{order:v.order??3}:{}),base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
+  function signature(kind,snapshot){const v=snapshot;return JSON.stringify(kind==='normal'?{centers:v.centers,stickers:v.stickers,ignoredColors:v.ignoredColors,dimensions:v.dimensions,shapePath:v.shapePath,history:v.history,manualJournal:v.manualJournal}:kind==='huge'?{state:v.state,centers:v.centers,manualJournal:v.manualJournal}:{...(kind==='compound'?{config:v.config}:{}),...(['mirror','megaminx','pyraminx','ghost','square'].includes(kind)?{order:v.order??3}:{}),base:v.base,records:v.records,cursor:v.cursor,mode:v.mode});}
   function pathKey(entry){if(['ghost','square'].includes(entry.kind)){const v=entry.snapshot,unit=n=>{const q=((n%12)+12)%12;return q===6&&n<0?-6:q>6?q-12:q;},move=m=>entry.kind==='square'&&m.index===3?[3,unit(m.a*m.turns),unit(m.b*m.turns)]:[m.index,m.turns];return JSON.stringify({kind:entry.kind,order:v.order,base:v.base.map(move),records:v.records.map(move)});}if(entry.kind==='compound'){const v=entry.snapshot;return JSON.stringify({kind:entry.kind,config:v.config,base:v.base,records:v.records});}const v=entry.snapshot,flat=entry.kind!=='normal'&&entry.kind!=='huge',period=entry.kind==='megaminx'?5:entry.kind==='pyraminx'?3:4,move=m=>[m.index,((m.turns%period)+period)%period],groups=list=>list.map(g=>g.map(m=>[m.axis,m.layer,((m.turns%4)+4)%4]).sort((a,b)=>a[1]-b[1]));return JSON.stringify(flat?{kind:entry.kind,order:['mirror','megaminx','pyraminx','ghost','square'].includes(entry.kind)?v.order??3:undefined,base:v.base.map(move),records:v.records.map(move)}:{kind:entry.kind,dimensions:entry.kind==='normal'?v.dimensions:v.state.dimensions,centers:v.centers,records:groups(v.manualJournal.records)});}
   function sameRoute(a,b,context={}){
     if(a.kind!==b.kind||pathKey(a)!==pathKey(b))return false;
@@ -45,9 +47,10 @@
     const from=a.snapshot,to=b.snapshot,j=from.manualJournal,target=to.manualJournal.cursor;
     if(a.kind==='huge'){const H=typeof module!=='undefined'?require('./huge-model.js'):root.HugeCube,model=H.HugeCubeModel.restore(from.state);if(j.cursor<target)for(let i=j.cursor;i<target;i++)model.apply(j.records[i]);else for(let i=j.cursor-1;i>=target;i--)model.apply(model.inverse(j.records[i]));return JSON.stringify(model.snapshot())===JSON.stringify(to.state);}
     const memory=v=>v.ignoredColors||'.'.repeat(v.stickers.length);
-    if(j.cursor===target)return from.stickers.every((c,i)=>c===to.stickers[i])&&memory(from)===memory(to);
+    if(j.cursor===target)return from.stickers.every((c,i)=>c===to.stickers[i])&&memory(from)===memory(to)&&JSON.stringify(from.shapePath||[])===JSON.stringify(to.shapePath||[]);
     const dims=from.dimensions,C=typeof module!=='undefined'?require('./cuboid.js'):root.Cuboid,active=root.CubeNormalFormulaAdapter?.model();let model=active&&active.dims.every((n,i)=>n===dims[i])?active:context.model;
     if(!model||model.dims.some((n,i)=>n!==dims[i]))context.model=model=new C.CuboidModel(dims);
+    if(model.shapeMode){let state=model.pack(from.stickers.map(c=>c??'?').join(''),from.shapePath||[]),ignored=model.pack(memory(from),from.shapePath||[]);if(j.cursor<target)for(let i=j.cursor;i<target;i++){state=model.applyGroup(state,j.records[i]);ignored=model.applyGroup(ignored,j.records[i]);}else for(let i=j.cursor-1;i>=target;i--){const g=model.inverseGroup(j.records[i]);state=model.applyGroup(state,g);ignored=model.applyGroup(ignored,g);}return state===model.pack(to.stickers.map(c=>c??'?').join(''),to.shapePath||[])&&ignored===model.pack(memory(to),to.shapePath||[]);}
     const stickers=[...from.stickers],ignored=[...memory(from)],apply=(group,inverse)=>{for(const move of group){const p=model.sparsePermutation(inverse?model.inverse(move):move),values=Array.from(p.from,i=>stickers[i]),old=Array.from(p.from,i=>ignored[i]);for(let k=0;k<p.to.length;k++){stickers[p.to[k]]=values[k];ignored[p.to[k]]=old[k];}}};
     if(j.cursor<target)for(let i=j.cursor;i<target;i++)apply(j.records[i],false);else for(let i=j.cursor-1;i>=target;i--)apply(j.records[i],true);
     return stickers.every((c,i)=>c===to.stickers[i])&&ignored.join('')===memory(to);
