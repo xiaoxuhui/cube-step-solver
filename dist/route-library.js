@@ -63,6 +63,7 @@
   const api={key,validate,checkEntry,journal,describe,signature,pathKey,sameRoute,deduplicate,merge,removeExported,parallelJournal};if(typeof module!=='undefined')module.exports=api;root.RouteLibrary=api;
   if(!root.document)return;
   let library={version:1,entries:[]},readError=false;const providers=new Map(),autoKey='cube-route-auto-save-v1';
+  api.snapshotFor=kind=>{const live=providers.get(kind)?.();return live?clone(live):null;};
   const status=document.getElementById('route-library-status'),list=document.getElementById('route-library-list');
   const note=(text,error=false)=>{status.textContent=text;status.className='status'+(error?' error':'');};
   try{const saved=RouteView.storage.getItem(key);if(saved)library=validate(saved);}catch{readError=true;note('路线库暂时无法读取，请先导出存档保留原数据。',true);}
