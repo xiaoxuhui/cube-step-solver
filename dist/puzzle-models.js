@@ -64,15 +64,20 @@
       if(this.order===3)for(const [a,name,sign]of [[0,'M',1],[1,'E',1],[2,'S',-1]]){const axis=[0,0,0];axis[a]=1;this.moves.push({name,label:'中间层 '+name,axis,angle:sign*Math.PI/2,order:4,middle:true,inner:true,layer:1,select:s=>s.owner[a]===0});}
       if(this.order>3)for(let a=0;a<3;a++)for(let layer=1;layer<this.order-1;layer++){const axis=[0,0,0];axis[a]=1;this.moves.push({name:(this.order-layer)+['R','U','F'][a],label:['X','Y','Z'][a]+' 第 '+(layer+1)+' 层',axis,angle:-Math.PI/2,order:4,middle:true,inner:true,layer,select:s=>s.owner[a]===layer-half});}
     }
-    normalize(move){if(!move||!Number.isInteger(move.index)||move.index<0||move.index>=this.moves.length||!Number.isInteger(move.turns)||move.turns===0||Math.abs(move.turns)>=this.moves[move.index].order)throw Error('异形魔方转动无效');return {index:move.index,turns:move.turns};}
-    permutation(raw){const move=this.normalize(raw),key=move.index+':'+move.turns;if(this.cache.has(key))return this.cache.get(key);const spec=this.moves[move.index],permutation=this.slots.map((_,i)=>i);
+    normalize(move){
+      if(move?.parallel!==undefined){if(!Array.isArray(move.parallel)||move.parallel.length<2||move.parallel.length>10000||move.parallel.some(m=>m?.parallel!==undefined))throw Error('并行组需要至少两个动作，且不能嵌套。');const parts=move.parallel.map(m=>this.normalize(m)),axis=this.moves[parts[0].index].axis,occupied=new Set();for(const m of parts){const spec=this.moves[m.index];if(Math.abs(dot(axis,spec.axis))<1-1e-7)throw Error('加号连接的动作不是同一转轴，不能并行。');for(let i=0;i<this.slots.length;i++)if(spec.select(this.slots[i])){if(occupied.has(i))throw Error('加号连接的动作包含重叠层，不能并行。');occupied.add(i);}}return {parallel:parts};}
+      if(!move||!Number.isInteger(move.index)||move.index<0||move.index>=this.moves.length||!Number.isInteger(move.turns)||move.turns===0||Math.abs(move.turns)>=this.moves[move.index].order)throw Error('异形魔方转动无效');return {index:move.index,turns:move.turns};
+    }
+    parts(move){return move.parallel||[move];}
+    sameMove(a,b){return JSON.stringify(this.normalize(a))===JSON.stringify(this.normalize(b));}
+    permutation(raw){const move=this.normalize(raw),key=move.parallel?'parallel:'+JSON.stringify(move.parallel):move.index+':'+move.turns,cache=move.parallel?(this.parallelCache??=new Map()):this.cache;if(cache.has(key))return cache.get(key);if(move.parallel){let permutation=this.slots.map((_,i)=>i);for(const m of move.parallel)permutation=this.apply(permutation,m);if(cache.size>=32)cache.delete(cache.keys().next().value);cache.set(key,permutation);return permutation;}const spec=this.moves[move.index],permutation=this.slots.map((_,i)=>i);
       for(let i=0;i<this.slots.length;i++){const s=this.slots[i];if(!spec.select(s))continue;const p=rotate(s.center,spec.axis,spec.angle*move.turns),n=rotate(s.normal,spec.axis,spec.angle*move.turns);let j=this.slotIndex.get(this.geometryKey(p,n));if(j===undefined||dist(this.slots[j].center,p)>1e-6||dist(this.slots[j].normal,n)>1e-6)j=this.slots.findIndex(t=>dist(t.center,p)<1e-6&&dist(t.normal,n)<1e-6);if(j<0)throw Error('几何转动无法匹配目标位置');permutation[j]=i;}
       if(new Set(permutation).size!==this.slots.length)throw Error('转动置换不完整');this.cache.set(key,permutation);return permutation;
     }
     apply(state,move){const permutation=this.permutation(move);return permutation.map(i=>state[i]);}
     replay(moves){let state=[...this.solved];for(const move of moves)state=this.apply(state,move);return state;}
-    inverse(move){const m=this.normalize(move);return {...m,turns:-m.turns};}
-    token(move){const s=this.moves[move.index];return s.name+(move.turns<0?"'":'')+(Math.abs(move.turns)>1?Math.abs(move.turns):'');}
+    inverse(move){const m=this.normalize(move);return m.parallel?{parallel:m.parallel.map(p=>this.inverse(p))}:{...m,turns:-m.turns};}
+    token(move){if(move.parallel)return move.parallel.map(m=>this.token(m)).join('+');const s=this.moves[move.index];return s.name+(move.turns<0?"'":'')+(Math.abs(move.turns)>1?Math.abs(move.turns):'');}
     polygons(state){
       if(this.type!=='mirror')return this.slots.map((s,i)=>({...s,slot:i,color:colors[this.slots[state[i]].face],movingSlot:s}));
       if(this.polygonCache.has(state))return this.polygonCache.get(state);const rotations=new Map();for(let i=0;i<state.length;i++){const original=this.slots[state[i]],n=original.normal,a=n.findIndex(v=>v===1);if(a>=0){if(!rotations.has(original.piece))rotations.set(original.piece,[]);rotations.get(original.piece)[a]=this.slots[i].normal;}}
