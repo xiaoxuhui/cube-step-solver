@@ -14,7 +14,11 @@
   }
   function onPlane(r,axis,coordinate){if(Math.abs(r.direction[axis])<1e-10)return null;const t=(coordinate-r.origin[axis])/r.direction[axis];return t>0?{point:r.origin.map((x,i)=>x+t*r.direction[i]),t}:null;}
   function hit(x,y,dims,v,layout){const tolerance=3*Math.max(...dims)/(layout.huge?Math.min(layout.w*.29,115)*(v.scale||1):90*(v.scale||1)),r=ray(x,y,dims,v,layout);let best=null;for(let a=0;a<3;a++)for(const sign of [-1,1]){const p=onPlane(r,a,sign*dims[a]);if(!p||p.point.some((x,i)=>i!==a&&Math.abs(x)>dims[i]+tolerance+1e-8))continue;if(!best||p.t<best.t){const normal=[0,0,0];normal[a]=sign;best={...p,point:p.point.map((v,i)=>i===a?v:Math.max(-dims[i],Math.min(dims[i],v))),normal,axis:a,coordinate:sign*dims[a]};}}return best;}
-  function gesture(start,x,y,dims,v,layout,path){const end=onPlane(ray(x,y,dims,v,layout),start.axis,start.coordinate);if(!end)return null;const d=end.point.map((n,i)=>n-start.point[i]),n=start.normal,c=[n[1]*d[2]-n[2]*d[1],n[2]*d[0]-n[0]*d[2],n[0]*d[1]-n[1]*d[0]],sizes=c.map(Math.abs),axis=sizes.indexOf(Math.max(...sizes)),other=Math.max(...sizes.filter((_,i)=>i!==axis));if(sizes[axis]<1e-7||Math.abs(sizes[axis]-other)<1e-7)return null;if(path)path.faces=[[['L','R'],['D','U'],['B','F']][start.axis][n[start.axis]>0?1:0]];return {axis:axes[axis],layer:Math.max(0,Math.min(dims[axis]-1,Math.round((start.point[axis]+dims[axis]-1)/2))),turns:(dims[(axis+1)%3]-dims[(axis+2)%3])%2===0?-Math.sign(c[axis]):2};}
+  function gesture(start,x,y,dims,v,layout,path){const end=onPlane(ray(x,y,dims,v,layout),start.axis,start.coordinate);if(!end)return null;const d=end.point.map((n,i)=>n-start.point[i]),n=start.normal,c=[n[1]*d[2]-n[2]*d[1],n[2]*d[0]-n[0]*d[2],n[0]*d[1]-n[1]*d[0]],sizes=c.map(Math.abs),axis=sizes.indexOf(Math.max(...sizes)),other=Math.max(...sizes.filter((_,i)=>i!==axis));
+    // On very large grids round-off alone can separate equal diagonal components.
+    const tieTolerance=Math.max(1e-7,32*Number.EPSILON*sizes[axis]);
+    if(sizes[axis]<1e-7||Math.abs(sizes[axis]-other)<tieTolerance)return null;
+    if(path)path.faces=[[['L','R'],['D','U'],['B','F']][start.axis][n[start.axis]>0?1:0]];return {axis:axes[axis],layer:Math.max(0,Math.min(dims[axis]-1,Math.round((start.point[axis]+dims[axis]-1)/2))),turns:(dims[(axis+1)%3]-dims[(axis+2)%3])%2===0?-Math.sign(c[axis]):2};}
   function pickCell(x,y,dims,v,layout){
     const p=hit(x,y,dims,v,layout);if(!p)return null;
     const [X,Y,Z]=dims,[a,b,c]=p.point,n=p.normal;
