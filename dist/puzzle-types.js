@@ -26,8 +26,8 @@
     if(type==='pyraminx')for(const spec of model.moves.filter(s=>!s.tip&&!s.inner)){if(transform(spec.axis)[2]<-.25)continue;const q=project(mul(spec.axis,1.76));ctx.font='600 14px Segoe UI, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#dcd4fa';ctx.fillText(spec.name,q[0],q[1]);}
     const next=hoverMove||(hover!==null?{index:hover,turns:Number($('poly-direction').value)}:current().records[current().cursor]);
     // The painted inset is a seam, not a hole into the layer behind the tile.
-    // Pick against full mirror polygons so only physically exposed faces can lock a stroke.
-    const hitFaces=type==='mirror'
+    // Pick against full solid polygons so only physically exposed faces can lock a stroke.
+    const hitFaces=['mirror','ghost','square'].includes(type)
       ?visible.map(face=>({...face,world:face.poly,points:face.poly.map(project)}))
       :visible;
     surfaceGesture?.render({...depthFrame,faces:hitFaces,depthRendered},ctx);
