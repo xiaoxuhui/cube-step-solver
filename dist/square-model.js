@@ -31,4 +31,3 @@ class SquareModel{
 }
 const api={SquareModel};if(typeof module==='object')module.exports=api;root.SquarePuzzle=api;
 })(typeof window==='undefined'?globalThis:window);
-

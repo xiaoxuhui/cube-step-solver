@@ -34,4 +34,3 @@ class GhostModel extends Base{
 }
 const api={GhostModel,clipSolid,volume,shellRotate};if(typeof module==='object')module.exports=api;root.GhostCube=api;
 })(typeof window==='undefined'?globalThis:window);
-

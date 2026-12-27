@@ -52,4 +52,3 @@ C.validateSave=function(input){const v=typeof input==='string'?JSON.parse(input)
 C.StaticCompoundModel=Base;C.CompoundModel=LinkedModel;C.sweptSquare=sweptSquare;
 if(typeof module==='object')module.exports=C;
 })(typeof window==='undefined'?globalThis:window);
-
