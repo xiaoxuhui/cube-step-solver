@@ -1,3 +1,13 @@
+// The gesture toolbar replaces this legacy input in normal use.
+// Expose it only in this component test to exercise exact layers and axes;
+// pointer interactions have their own end-to-end coverage.
+async function openAxisFixture(page) {
+  await page.locator('#manual-apply').evaluate(button => {
+    const details = button.closest('details');
+    details.hidden = false;
+    details.open = true;
+  });
+}
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
@@ -17,7 +27,7 @@ const {CuboidModel}=require('./dist/cuboid');
     const model=new CuboidModel([13,13,13]);
     for(const axis of ['X','Y','Z']){
       await size([13,13,13]);await setSpeed(1);await page.locator('#animation-enabled').check();
-      await page.locator('details.manual').evaluate(el=>el.open=true);await page.locator('#manual-axis').selectOption(axis);await page.locator('#manual-layer').selectOption('6');await page.locator('#manual-turn').selectOption('');
+      await openAxisFixture(page);await page.locator('#manual-axis').selectOption(axis);await page.locator('#manual-layer').selectOption('6');await page.locator('#manual-turn').selectOption('');
       await page.evaluate(()=>{window.motionFrames=[];window.middleFrame=null;});
       await page.locator('#manual-apply').click();await page.waitForFunction(()=>!document.getElementById('manual-apply').disabled);
       const frames=await page.evaluate(()=>window.motionFrames);assert(frames.length>=3);assert(frames.some(f=>Math.abs(f.angle)>5&&Math.abs(f.angle)<85));
@@ -34,7 +44,7 @@ const {CuboidModel}=require('./dist/cuboid');
     await page.locator('#reset-run').click();await page.locator('#animation-enabled').uncheck();await page.evaluate(()=>window.motionFrames=[]);await page.locator('#run').click();await page.waitForFunction(()=>document.getElementById('next').textContent==='已完成还原');assert.equal(await page.evaluate(()=>window.motionFrames.length),0);
     await page.reload();assert.equal(await page.locator('#animation-enabled').isChecked(),false);
     // Hundred-layer preview must animate a real interior layer too.
-    await size([100,100,100]);await setSpeed(2);await page.locator('#animation-enabled').check();await page.locator('details.manual').evaluate(el=>el.open=true);await page.locator('#manual-axis').selectOption('X');await page.locator('#manual-layer').selectOption('49');
+    await size([100,100,100]);await setSpeed(2);await page.locator('#animation-enabled').check();await openAxisFixture(page);await page.locator('#manual-axis').selectOption('X');await page.locator('#manual-layer').selectOption('49');
     await page.evaluate(()=>{
       window.hundredFrames=[];const original=LargeCubeView.prototype.renderScene;LargeCubeView.prototype.renderScene=function(args){original.call(this,args);if(args.rotation)window.hundredFrames.push(args.rotation.angle);};
     });

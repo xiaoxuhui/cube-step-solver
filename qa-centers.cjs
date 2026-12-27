@@ -1,3 +1,13 @@
+// The gesture toolbar replaces this legacy input in normal use.
+// Expose it only in this component test to exercise exact layers and axes;
+// pointer interactions have their own end-to-end coverage.
+async function openAxisFixture(page) {
+  await page.locator('#manual-apply').evaluate(button => {
+    const details = button.closest('details');
+    details.hidden = false;
+    details.open = true;
+  });
+}
 const assert=require('node:assert/strict');
 const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
@@ -16,7 +26,7 @@ const faces=['U','R','F','D','L','B'];
     await page.locator('#all-black').click();await page.locator('#palette button[aria-label^="红色"]').click();const center=()=>page.locator('.face[data-face="F"] .sticker').nth(4);assert(await center().isEnabled());await center().click();const start=await pattern();assert.equal(start[22],'R');const target=(await saved()).centers;
     await page.reload();assert.equal((await pattern())[22],'R');assert.deepEqual((await saved()).centers,target);await solve();await run();assert(model.isSolved(await pattern()));await page.locator('#reset-run').click();assert.equal(await pattern(),start);await page.locator('#clear').click();assert((await saved()).stickers.every(c=>c===null));
     await page.locator('#manual-colors').evaluate(el=>el.open=true);await page.locator('#face-input').fill('G4R1G4');await page.locator('#apply-face').click();assert.equal((await saved()).stickers[22],'r');assert.match(await page.locator('#face-input-status').innerText(),/已应用/);await page.reload();assert.equal((await saved()).stickers[22],'r');
-    await size(3);await page.locator('details.manual').evaluate(el=>el.open=true);assert.equal(await page.locator('#manual-layer option').count(),3);let middle=model.solved;
+    await size(3);await openAxisFixture(page);assert.equal(await page.locator('#manual-layer option').count(),3);let middle=model.solved;
     for(const axis of ['X','Y','Z']){await page.locator('#manual-axis').selectOption(axis);await page.locator('#manual-layer').selectOption('1');await page.locator('#manual-apply').click();await page.waitForFunction(()=>!document.getElementById('manual-apply').disabled);middle=model.apply(middle,{axis,layer:1,turns:1});assert.equal(await pattern(),middle);}
     assert.notEqual(faces.map((f,i)=>middle[i*9+4]).join(''),faces.join(''));await solve();await run();assert(model.isSolved(await pattern()));
     // Test the real worker with no history: mixed outer/middle layers and hidden centers.
