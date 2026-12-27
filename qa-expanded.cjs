@@ -24,10 +24,18 @@ const {formatFace}=require('./dist/color-input');
     await page.locator('#reset-run').click();assert.equal(await pattern(),target);await speed(120);assert.equal(await page.locator('#run-speed').inputValue(),'120');
     const startFast=Date.now();await page.locator('#run').click();await page.waitForFunction(()=>document.getElementById('next').textContent==='已完成还原');const fast=Date.now()-startFast;
     assert(fast<slow*.65,`120-step execution must beat 10-step execution: ${fast} vs ${slow}`);
-    await speed(121);assert.match(await page.locator('#status').innerText(),/0.5 到 120/);assert.equal(await page.locator('#run-speed').inputValue(),'120');
-    await page.reload();assert.equal(await page.locator('#run-speed').inputValue(),'120');
+    await speed(121);assert.equal(await page.locator('#run-speed').inputValue(),'121');
+    await speed(Number.MAX_SAFE_INTEGER+1);
+    assert.match(await page.locator('#status').innerText(),/0[.]5 到 9,007,199,254,740,991/);
+    assert.equal(await page.locator('#run-speed-number').inputValue(),'121');
+    assert.equal(await page.locator('#run-speed').inputValue(),'121');
+    await page.reload();assert.equal(await page.locator('#run-speed').inputValue(),'121');
     console.log('PASS: six-face manual text input, invalid count/center protection, solving imported colors, speed-number synchronization and persistence; 10-step run '+slow+'ms vs 120-step run '+fast+'ms.');
-    await size([7,7,7]);await page.locator('#demo').click();await solve();const before=await pattern();await page.locator('#run').click();await page.waitForFunction(()=>!document.getElementById('step-count').textContent.startsWith('0 /'));await page.locator('#run').click();
+    await size([7,7,7]);await page.locator('#demo').click();await solve();const before=await pattern();await page.locator('#run').click();await page.waitForFunction(()=>{
+      const run=document.getElementById('run'), count=document.getElementById('step-count').textContent;
+      if(!count.startsWith('0 /')&&run.textContent==='暂停'&&!run.disabled){run.click();return true;}
+      return false;
+    },null,{polling:'raf'});
     const paused=await pattern();await page.waitForTimeout(100);assert.equal(await pattern(),paused);await page.locator('#reset-run').click();assert.equal(await pattern(),before);
     await size([200,200,200]);assert.equal((await saved()).stickers.length,240000);await input('F','K40000');const large=await saved();assert(large.stickers.slice(80000,120000).every(c=>c==='k'));
     const start=Date.now();await page.locator('#demo').click();await page.waitForFunction(()=>!document.getElementById('demo').disabled&&JSON.parse(localStorage.getItem('cube-step-v1')).scrambleCount>=1200,{},{timeout:180000});
