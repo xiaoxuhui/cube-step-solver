@@ -25,7 +25,12 @@
     if(type==='megaminx')for(const p of visible){if(P.dist(p.center,p.normal)>1e-6)continue;const q=project(p.center);ctx.font='600 14px Segoe UI, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#151b28';ctx.fillText('F'+(p.face+1),q[0],q[1]);}
     if(type==='pyraminx')for(const spec of model.moves.filter(s=>!s.tip&&!s.inner)){if(transform(spec.axis)[2]<-.25)continue;const q=project(mul(spec.axis,1.76));ctx.font='600 14px Segoe UI, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#dcd4fa';ctx.fillText(spec.name,q[0],q[1]);}
     const next=hoverMove||(hover!==null?{index:hover,turns:Number($('poly-direction').value)}:current().records[current().cursor]);
-    surfaceGesture?.render({...depthFrame,depthRendered},ctx);
+    // The painted inset is a seam, not a hole into the layer behind the tile.
+    // Pick against full mirror polygons so only physically exposed faces can lock a stroke.
+    const hitFaces=type==='mirror'
+      ?visible.map(face=>({...face,world:face.poly,points:face.poly.map(project)}))
+      :visible;
+    surfaceGesture?.render({...depthFrame,faces:hitFaces,depthRendered},ctx);
   }
   function renderNet(){
     const host=$('poly-net');host.replaceChildren();host.dataset.type=type;const polys=model.polygons(state),count=type==='megaminx'?12:type==='pyraminx'?4:6;
