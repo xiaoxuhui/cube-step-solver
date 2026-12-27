@@ -1,3 +1,13 @@
+// The gesture toolbar replaces this legacy input in normal use.
+// Expose it only in this component test to exercise exact layers and axes;
+// pointer interactions have their own end-to-end coverage.
+async function openAxisFixture(page) {
+  await page.locator('#manual-apply').evaluate(button => {
+    const details = button.closest('details');
+    details.hidden = false;
+    details.open = true;
+  });
+}
 const assert=require('node:assert/strict');
 const Cube=require('./dist/vendor/cube');
 const {faces,applyMove}=require('./dist/core');
@@ -26,7 +36,7 @@ const {launch,artifact}=require('./browser-support.cjs');
     assert.match(await page.locator('#status').innerText(),/还原完成/);
     assert(await page.locator('.face-grid').evaluateAll(grids=>grids.every(g=>new Set([...g.children].map(e=>e.style.background)).size===1)));
     await page.locator('#demo').click();
-    await page.locator('.manual summary').click();
+    await openAxisFixture(page);
     await page.locator('#manual-axis').selectOption('Z');
     await page.locator('#manual-apply').click();
     assert.match(await page.locator('#status').innerText(),/Z 轴/);
@@ -105,7 +115,7 @@ const {launch,artifact}=require('./browser-support.cjs');
     assert.equal(await page.locator('[data-face="R"] .sticker').count(),12);
     assert.equal(await page.locator('[data-face="F"] .sticker').count(),6);
     await page.locator('#demo').click();await page.locator('#black-percent').fill('50');await page.locator('#random-black').click();assert.equal(await blackCount(),26);
-    await page.locator('.manual summary').click();await page.locator('#manual-axis').selectOption('X');
+    await openAxisFixture(page);await page.locator('#manual-axis').selectOption('X');
     assert.equal(await page.locator('#manual-turn').inputValue(),'2');
     assert.equal(await page.locator('#manual-turn option:disabled').count(),2);
     const cuboidStart=await currentPattern();
@@ -122,7 +132,7 @@ const {launch,artifact}=require('./browser-support.cjs');
     assert.match(await page.locator('#status').innerText(),/所有非黑色格子都已归位/);
     assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('cube-step-v1'));const m=new Cuboid.CuboidModel(s.dimensions);return m.isSolved(s.stickers.map(c=>c==='k'?'*':CubeCore.faces[s.centers.indexOf(c)]).join(''));}));
     await applySize([4,4,4]);await page.locator('#demo').click();
-    await page.locator('.manual summary').click();await page.locator('#manual-axis').selectOption('X');await page.locator('#manual-layer').selectOption('1');await page.locator('#manual-turn').selectOption('');await page.locator('#manual-apply').click();
+    await openAxisFixture(page);await page.locator('#manual-axis').selectOption('X');await page.locator('#manual-layer').selectOption('1');await page.locator('#manual-turn').selectOption('');await page.locator('#manual-apply').click();
     await page.locator('#black-percent').fill('25');await page.locator('#random-black').click();assert.equal(await blackCount(),24);
     await page.locator('#solve').click();await page.waitForFunction(()=>!document.getElementById('next').disabled);
     let bigSteps=0;while(await page.locator('#next').isEnabled()){await page.locator('#next').click();if(++bigSteps>50)throw Error('4x4 restoration must finish');}
