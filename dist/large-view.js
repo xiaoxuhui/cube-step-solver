@@ -53,9 +53,9 @@
       const [rows,cols]=model.shapes[this.face],tools=document.createElement('div');tools.className='large-fill-tools';
       const row=document.createElement('input'),col=document.createElement('input'),paint=document.createElement('button');
       for(const [el,max,label]of [[row,rows,'行'],[col,cols,'列']]){el.type='number';el.min=1;el.max=max;el.value=1;el.disabled=disabled;el.setAttribute('aria-label','大尺寸填色'+label);const l=document.createElement('label');l.textContent=label;l.append(el);tools.append(l);}
-      paint.textContent='填入当前颜色';paint.disabled=disabled;paint.onclick=()=>{const r=Number(row.value),c=Number(col.value);if(Number.isInteger(r)&&Number.isInteger(c)&&r>=1&&r<=rows&&c>=1&&c<=cols)onPaint(model.offsets[this.face]+(r-1)*cols+c-1);};tools.append(paint);
+      paint.dataset.routeChange='paint';paint.textContent='填入当前颜色';paint.disabled=disabled;paint.onclick=()=>{const r=Number(row.value),c=Number(col.value);if(Number.isInteger(r)&&Number.isInteger(c)&&r>=1&&r<=rows&&c>=1&&c<=cols)onPaint(model.offsets[this.face]+(r-1)*cols+c-1);};tools.append(paint);
       const zoomLabel=document.createElement('label');zoomLabel.className='fill-zoom';zoomLabel.textContent='填色放大';const zoom=document.createElement('input');zoom.type='range';zoom.min='.5';zoom.max='2';zoom.step='.25';zoom.value=this.zoom;zoom.setAttribute('aria-label','填色放大倍数');zoomLabel.append(zoom);
-      const viewport=document.createElement('div');viewport.className='large-fill-scroll';const canvas=document.createElement('canvas');canvas.id='large-face-canvas';canvas.setAttribute('aria-label',`${names[this.face]}面 ${rows} 行 ${cols} 列填色画布，可用行列输入精确填色`);
+      const viewport=document.createElement('div');viewport.className='large-fill-scroll';const canvas=document.createElement('canvas');canvas.id='large-face-canvas';canvas.dataset.routeChange='paint';canvas.setAttribute('aria-label',`${names[this.face]}面 ${rows} 行 ${cols} 列填色画布，可用行列输入精确填色`);
       const unit=12;canvas.width=cols*unit;canvas.height=rows*unit;const styleSize=()=>{canvas.style.width=cols*16*this.zoom+'px';canvas.style.height=rows*16*this.zoom+'px';};styleSize();
       const ctx=canvas.getContext('2d');ctx.fillStyle='#090c12';ctx.fillRect(0,0,canvas.width,canvas.height);
       for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){ctx.fillStyle=colors[stickers[model.offsets[this.face]+r*cols+c]]?.hex||'#323d50';ctx.fillRect(c*unit+1,r*unit+1,unit-1,unit-1);}
@@ -67,7 +67,7 @@
       const width=scene.clientWidth||400,height=scene.clientHeight||335,dpr=Math.min(2,root.devicePixelRatio||1);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
       const ctx=canvas.getContext('2d'),scale=90/Math.max(...model.dims)*view.scale;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
       const [ax,ay,az]=[view.x,view.y,view.z].map(x=>x*Math.PI/180),cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
-      function transform(v){let [x,y,z]=v;[x,y]=[x*cz-y*sz,x*sz+y*cz];[x,z]=[x*cy+z*sy,-x*sy+z*cy];return [x,y*cx-z*sx,y*sx+z*cx];}
+      function transform(v){let [x,y,z]=v;[x,y]=[x*cz-y*sz,x*sz+y*cz];[x,z]=[x*cy+z*sy,-x*sy+z*cy];[y,z]=[y*cx-z*sx,y*sx+z*cx];const roll=(view.roll||0)*Math.PI/180,c=Math.cos(roll),s=Math.sin(roll);return [x*c-y*s,x*s+y*c,z];}
       const turns=rotation?(Array.isArray(rotation)?rotation:[rotation]):[];
       const patchKey=turns.length?turns.map(turn=>turn.axis+':'+turn.coordinate).join('|'):'idle';
       if(this.patchModel!==model||this.patchKey!==patchKey){this.patchModel=model;this.patchKey=patchKey;this.patches=buildPatches(model,rotation,12,1);}
@@ -103,7 +103,7 @@
       }
     }
   }
-  LargeCubeView.buildPatches=buildPatches;LargeCubeView.rotate=rotate;LargeCubeView.triangleTransform=triangleTransform;
+  LargeCubeView.buildPatches=buildPatches;LargeCubeView.rotate=rotate;LargeCubeView.triangleTransform=triangleTransform;LargeCubeView.drawTriangle=drawTriangle;
   root.LargeCubeView=LargeCubeView;
   if(typeof module!=='undefined')module.exports={LargeCubeView};
 })(typeof self!=='undefined'?self:globalThis);

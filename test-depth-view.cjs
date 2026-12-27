@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),D=require('./dist/depth-view');
+const face=(z,color)=>({points:[[5,5,z],[59,5,z],[32,59,z]],color,light:1});
+function image(faces,ratio=1){let result;D.software({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:i=>{result=i.data;}},faces,64,64,ratio,6);return result;}
+test('depth fallback hides internal faces independently of face submission order at both pixel ratios',()=>{for(const ratio of [1,2]){const back=face(-1,'#00ff00'),front=face(1,'#ff0000'),a=image([front,back],ratio),b=image([back,front],ratio),i=((25*ratio)*(64*ratio)+32*ratio)*4;assert.deepEqual([...a.slice(i,i+4)],[255,0,0,255]);assert.deepEqual(a,b);}});
+test('crossing faces resolve depth per pixel rather than using average face depth',()=>{const red={...face(0,'#ff0000'),points:[[5,5,2],[59,5,-2],[32,59,0]]},green=face(0,'#00ff00'),a=image([red,green]),b=image([green,red]);for(const [x,expected]of [[18,[255,0,0,255]],[46,[0,255,0,255]]]){const i=(15*64+x)*4;assert.deepEqual([...a.slice(i,i+4)],expected);assert.deepEqual([...b.slice(i,i+4)],expected);}});

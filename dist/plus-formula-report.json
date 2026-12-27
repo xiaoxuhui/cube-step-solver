@@ -1,0 +1,52 @@
+{
+  "time": "2026-12-26T06:25:12.256Z",
+  "results": [
+    {
+      "type": "pyraminx",
+      "formula": "u+2U 3U+4U",
+      "simultaneousAnimation": true,
+      "undo": true,
+      "reset": true,
+      "viewRoute": true,
+      "export": true,
+      "invalidGroupsPreserved": 5,
+      "pass": true
+    },
+    {
+      "type": "normal",
+      "formula": "R+L",
+      "onePlaybackStep": true,
+      "undo": true,
+      "pass": true
+    },
+    {
+      "type": "mirror",
+      "formula": "R+L",
+      "onePlaybackStep": true,
+      "undo": true,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "formula": "F1+F12",
+      "onePlaybackStep": true,
+      "undo": true,
+      "pass": true
+    },
+    {
+      "type": "ghost",
+      "formula": "G1+G2",
+      "onePlaybackStep": true,
+      "undo": true,
+      "pass": true
+    },
+    {
+      "type": "square",
+      "formula": "U+D'",
+      "onePlaybackStep": true,
+      "undo": true,
+      "pass": true
+    }
+  ],
+  "errors": []
+}

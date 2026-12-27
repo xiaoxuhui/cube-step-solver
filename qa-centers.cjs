@@ -1,10 +1,20 @@
+// The gesture toolbar replaces this legacy input in normal use.
+// Expose it only in this component test to exercise exact layers and axes;
+// pointer interactions have their own end-to-end coverage.
+async function openAxisFixture(page) {
+  await page.locator('#manual-apply').evaluate(button => {
+    const details = button.closest('details');
+    details.hidden = false;
+    details.open = true;
+  });
+}
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
 const faces=['U','R','F','D','L','B'];
 (async()=>{
   process.env.CUBE_PORT='4331';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4331');
     const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1')));
@@ -16,7 +26,7 @@ const faces=['U','R','F','D','L','B'];
     await page.locator('#all-black').click();await page.locator('#palette button[aria-label^="红色"]').click();const center=()=>page.locator('.face[data-face="F"] .sticker').nth(4);assert(await center().isEnabled());await center().click();const start=await pattern();assert.equal(start[22],'R');const target=(await saved()).centers;
     await page.reload();assert.equal((await pattern())[22],'R');assert.deepEqual((await saved()).centers,target);await solve();await run();assert(model.isSolved(await pattern()));await page.locator('#reset-run').click();assert.equal(await pattern(),start);await page.locator('#clear').click();assert((await saved()).stickers.every(c=>c===null));
     await page.locator('#manual-colors').evaluate(el=>el.open=true);await page.locator('#face-input').fill('G4R1G4');await page.locator('#apply-face').click();assert.equal((await saved()).stickers[22],'r');assert.match(await page.locator('#face-input-status').innerText(),/已应用/);await page.reload();assert.equal((await saved()).stickers[22],'r');
-    await size(3);await page.locator('details.manual').evaluate(el=>el.open=true);assert.equal(await page.locator('#manual-layer option').count(),3);let middle=model.solved;
+    await size(3);await openAxisFixture(page);assert.equal(await page.locator('#manual-layer option').count(),3);let middle=model.solved;
     for(const axis of ['X','Y','Z']){await page.locator('#manual-axis').selectOption(axis);await page.locator('#manual-layer').selectOption('1');await page.locator('#manual-apply').click();await page.waitForFunction(()=>!document.getElementById('manual-apply').disabled);middle=model.apply(middle,{axis,layer:1,turns:1});assert.equal(await pattern(),middle);}
     assert.notEqual(faces.map((f,i)=>middle[i*9+4]).join(''),faces.join(''));await solve();await run();assert(model.isSolved(await pattern()));
     // Test the real worker with no history: mixed outer/middle layers and hidden centers.
@@ -26,7 +36,7 @@ const faces=['U','R','F','D','L','B'];
     for(let i=0;i<results.length;i++){const result=results[i];assert.equal(result.kind,'result',result.message);let text=fixtures[i];for(const group of result.groups)text=model.applyGroup(text,group);assert(model.isSolved(text));for(const m of result.moves)assert(model.normalize(m));}
     await page.locator('#all-black').click();await page.locator('#palette button[aria-label^="红色"]').click();for(const f of ['U','R'])await page.locator(`.face[data-face="${f}"] .sticker`).nth(4).click();await page.locator('#solve').click();await page.waitForFunction(()=>document.getElementById('status').classList.contains('error'));assert.match(await page.locator('#status').innerText(),/中心颜色/);
     for(const n of [3,7]){await size(n);await page.locator('#black-percent').fill('100');await page.locator('#random-black').click();assert.equal((await saved()).stickers.filter(c=>c==='k').length,6*n*n);assert.equal(await page.locator('.center:disabled').count(),0);assert(await page.locator('.face[data-face="F"] .sticker').nth(Math.floor(n*n/2)).isEnabled());}
-    await size(3);await page.locator('#all-black').click();await page.locator('#palette button[aria-label^="红色"]').click();await center().click();await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'editable-centers-mobile.png',fullPage:true});assert.deepEqual(errors,[]);
+    await size(3);await page.locator('#all-black').click();await page.locator('#palette button[aria-label^="红色"]').click();await center().click();await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:artifact('editable-centers-mobile.png'),fullPage:true});assert.deepEqual(errors,[]);
     console.log('PASS: center click/text import/reload preserve target colors; sparse center restoration and exact reset; all 3 middle axes; 12 history-free mixed-layer solves including masked centers; impossible center arrangement rejected; 3/7 center masking and mobile layout.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

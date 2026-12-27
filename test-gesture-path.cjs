@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),S=require('./dist/surface-gesture');
+const candidates=[{move:{id:'right'},origin:[0,0,0],axis:[0,0,1],angle:1},{move:{id:'down'},origin:[0,0,0],axis:[1,0,0],angle:1}],project=p=>[p[0]*100,-p[1]*100],world=[0,-1,1],picker=second=>p=>({world,face:p[0]<40?'F':second}),affects=(h,m)=>h.face==='F'||m.id==='right'&&h.face==='R';
+test('a whole stroke records ordered faces and selects a layer that can traverse them',()=>{const r=S.resolvePath([[0,0],[80,0]],picker('R'),candidates,project,affects,h=>h.face);assert.deepEqual(r.faces,['F','R']);assert.equal(r.selected.move.id,'right');});
+test('same endpoints are refused when the sampled path crosses an incompatible face',()=>{const r=S.resolvePath([[0,0],[80,0]],picker('L'),candidates,project,affects,h=>h.face);assert.deepEqual(r.faces,['F','L']);assert.equal(r.selected,null);});
+test('opposite segments cannot be accepted as a single coherent turn',()=>{const r=S.resolvePath([[0,0],[80,0],[0,0]],picker('R'),candidates,project,affects,h=>h.face);assert.equal(r.selected,null);assert.deepEqual(r.faces,['F','R','F']);});

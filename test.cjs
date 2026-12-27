@@ -76,7 +76,7 @@ for(let x=1;x<=7;x++)for(let y=1;y<=7;y++)for(let z=1;z<=7;z++){
     const move={axis,layer:0,turns:2},permutation=m.permutation(move);
     assert.equal(new Set(permutation).size,m.cells.length,'every legal turn must permute all stickers');
     assert.equal(m.apply(m.apply(m.solved,move),move),m.solved,'half-turn inverse');
-    if(!m.square(axis))assert.throws(()=>m.apply(m.solved,{...move,turns:1}),/只能旋转 180/);
+    if(!m.canQuarter(axis))assert.throws(()=>m.apply(m.solved,{...move,turns:1}),/只能旋转 180/);
   }
 }
 const classic=new CuboidModel();
@@ -86,7 +86,7 @@ for(const face of faces)for(const suffix of ['',"'",'2']){
 for(const dims of [[1,1,1],[1,2,3],[2,2,2],[2,3,4],[3,4,3],[4,4,4],[7,6,5],[7,7,7]]){
   const m=new CuboidModel(dims);
   for(const move of m.legalMoves())assert.equal(m.apply(m.apply(m.solved,move),m.inverse(move)),m.solved);
-  const {state,moves}=m.scramble(),masked=[...state].map((c,i)=>i%3===0?'*':c).join('');
+  const {state,moves}=m.scramble(),decoded=m.unpack(state),masked=m.pack([...decoded.colors].map((c,i)=>i%3===0?'*':c).join(''),decoded.path);
   const answer=m.knownSolution(masked,moves);assert(answer);assert(m.isSolved(answer.reduce((s,move)=>m.apply(s,move),masked)));
   assert.equal(m.knownSolution(state,[{axis:'X',layer:99,turns:2}]),null,'invalid stored history must be rejected');
   const move=m.legalMoves()[0],one=m.apply(m.solved,move),short=m.shortSolve(one,1);assert(short);assert(m.isSolved(short.reduce((s,t)=>m.apply(s,t),one)));
@@ -111,7 +111,7 @@ for(const dims of [[3,3,3],[2,3,4],[7,7,7]]){
     const result=m.scramble(undefined,seededRandom);lengths.add(result.moves.length);states.add(result.state);
     assert(result.moves.length>=min&&result.moves.length<=max);
     let state=m.solved;for(const move of result.moves)state=m.apply(state,move);assert.equal(state,result.state);
-    const masked=[...state].map((c,j)=>j%5===0?'*':c).join('');
+    const decoded=m.unpack(state),masked=m.pack([...decoded.colors].map((c,j)=>j%5===0?'*':c).join(''),decoded.path);
     const answer=m.knownSolution(masked,result.moves);assert(answer);assert(m.isSolved(answer.reduce((s,move)=>m.apply(s,move),masked)));
   }
   assert(lengths.size>1,'seeded random scrambles must vary in length');assert(states.size>1,'random scrambles must vary in state');
@@ -120,7 +120,7 @@ console.log('PASS: random length endpoints, varied lengths and states, and verif
 
 for(const dims of [[7,7,7],[12,11,10],[30,30,30],[100,100,100],[1,50,100]]){
   const m=new CuboidModel(dims);assert.equal(m.cells.length,2*(dims[0]*dims[1]+dims[0]*dims[2]+dims[1]*dims[2]));
-  const move=m.legalMoves()[0],changed=m.apply(m.solved,move);assert.equal(m.apply(changed,m.inverse(move)),m.solved);
+  const move={...m.legalMoves()[0],turns:2},changed=m.apply(m.solved,move);assert.equal(m.apply(changed,m.inverse(move)),m.solved);
   const sparse=m.sparsePermutation(move);assert(sparse.to.length<=m.cells.length);
   if(Math.max(...dims)===100&&dims[0]===100)assert(sparse.to.length<m.cells.length/4,'large turns must store only affected stickers');
 }

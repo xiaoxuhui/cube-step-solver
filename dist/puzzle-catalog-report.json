@@ -1,0 +1,15 @@
+{
+  "time": "2026-12-26T17:03:31.870Z",
+  "fixedPresets": 62,
+  "individualClassification": true,
+  "individualModelsReady": false,
+  "filters": true,
+  "specialOrderProgress": true,
+  "normalOrderProgress": true,
+  "customCuboidProgress": true,
+  "parallelRoutesPreserved": true,
+  "noUnwantedRoutes": true,
+  "backup": true,
+  "mobile": true,
+  "errors": []
+}

@@ -1,0 +1,37 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {launch,artifact}=require('./browser-support.cjs');
+const {CuboidModel}=require('./dist/cuboid.js'),{HugeCubeModel}=require('./dist/huge-model.js');
+const Backup=require('./dist/backup.js');
+(async()=>{
+ process.env.CUBE_PORT='4348';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
+ try{
+  browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4348');
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1'))),hugeSaved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')));
+  async function size(n){for(const a of ['x','y','z'])await page.locator('#size-'+a).fill(String(n));await page.locator('#apply-size').click();}
+  async function camera(name,prefix=''){await page.locator((prefix?'#huge-workspace ':'.workspace ')+'.motion-cameras [data-camera="'+name+'"]').click();}
+  async function paintChoice(color,prefix=''){await page.locator('#'+prefix+'scene-palette button[aria-label^="'+color+'"]').click();}
+  async function clickScene(prefix=''){await page.locator(prefix?'#huge-canvas':'#scene').scrollIntoViewIfNeeded();const box=await page.locator(prefix?'#huge-canvas':'#scene').boundingBox();await page.mouse.click(box.x+box.width/2,box.y+box.height*(prefix?.5:.48));}
+  const faces=['U','R','F','D','L','B'],cameras=['上','右','前','下','左','后'];
+  await size(7);await page.locator('#paint-cube').click();assert.equal(await page.locator('#paint-cube').getAttribute('aria-pressed'),'true');await paintChoice('红色');
+  for(let f=0;f<6;f++){await camera(cameras[f]);await clickScene();assert.equal((await saved()).stickers[f*49+24],'r','direct hit '+faces[f]);await paintChoice('黑色');await clickScene();assert.equal((await saved()).stickers[f*49+24],'k');await clickScene();assert.equal((await saved()).stickers[f*49+24],'r');await paintChoice('红色');}
+  await camera('前');await paintChoice('黑色');await clickScene();let s=await saved();assert.equal(s.ignoredColors[2*49+24],'r');await page.reload();assert.equal((await saved()).stickers[2*49+24],'k');await page.locator('#palette button[aria-label^="黑色"]').click();await page.locator('#net [data-cell="122"]').click();assert.equal((await saved()).stickers[122],'r');
+  // A black edit follows its physical sticker through turn, reverse and reset paths.
+  await size(3);await page.locator('#palette button[aria-label^="黑色"]').click();await page.locator('#net [data-cell="18"]').click();const before=await saved(),m=new CuboidModel([3,3,3]),group=[{axis:'X',layer:0,turns:1}];
+  await page.evaluate(async group=>{await CubeNormalFormulaAdapter.turn(group);CubeNormalFormulaAdapter.refresh();},group);s=await saved();assert.equal(s.ignoredColors,m.applyGroup(before.ignoredColors,group));assert.equal(s.stickers.filter(c=>c==='k').length,1);const black=s.stickers.indexOf('k');await page.locator('#net [data-cell="'+black+'"]').click();assert.equal((await saved()).stickers[black],'g');
+  // All-black retains previous colors; choosing an ordinary color replaces the memory.
+  await page.locator('#all-black').click();await page.locator('#all-black').click();await page.locator('#net [data-cell="'+black+'"]').click();assert.equal((await saved()).stickers[black],'g');await page.locator('#palette button[aria-label^="蓝色"]').click();await page.locator('#net [data-cell="'+black+'"]').click();await page.locator('#palette button[aria-label^="黑色"]').click();await page.locator('#net [data-cell="'+black+'"]').click();assert.equal((await saved()).ignoredColors[black],'b');
+  const downloadPromise=page.waitForEvent('download');await page.locator('#backup-export').click();const download=await downloadPromise,text=fs.readFileSync(await download.path(),'utf8'),values=Backup.validate(text,CuboidModel,HugeCubeModel);assert.equal(JSON.parse(values['cube-step-v1']).ignoredColors[black],'b');
+  await page.locator('#backup-import').setInputFiles({name:'saved.json',mimeType:'application/json',buffer:Buffer.from(text)});await page.waitForLoadState('load');await page.locator('#palette button[aria-label^="黑色"]').click();await page.locator('#net [data-cell="'+black+'"]').click();assert.equal((await saved()).stickers[black],'b');
+  // Dragging in paint mode changes view only; drawing and painting exclude each other.
+  await size(7);await camera('前');await page.locator('#paint-cube').click();await paintChoice('蓝色');const clean=await saved(),box=await page.locator('#scene').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+55,y+25,{steps:5});await page.mouse.up();assert.deepEqual((await saved()).stickers,clean.stickers);assert.notDeepEqual((await saved()).view,clean.view);
+  await page.locator('#draw-turn').click();assert.equal(await page.locator('#paint-cube').getAttribute('aria-pressed'),'false');await page.locator('#paint-cube').click();assert.equal(await page.locator('#draw-turn').getAttribute('aria-pressed'),'false');await page.keyboard.press('Escape');assert.equal(await page.locator('#paint-cube').getAttribute('aria-pressed'),'false');
+  // The large canvas uses exact face/row/column ray picking too.
+  await size(13);await camera('前');await page.locator('#paint-cube').click();await paintChoice('蓝色');await clickScene();assert.equal((await saved()).stickers[2*169+84],'b');await paintChoice('黑色');await clickScene();await clickScene();assert.equal((await saved()).stickers[2*169+84],'b');
+  // Symbolic cubes retain exact underlying colors and save them alongside the state.
+  await size(201);await camera('前','huge-');await page.locator('#huge-paint-cube').click();await paintChoice('红','huge-');await clickScene('huge-');let h=await hugeSaved();assert.equal(HugeCubeModel.restore(h.state).colorAt('F',100,100),'R');await paintChoice('忽略','huge-');await clickScene('huge-');h=await hugeSaved();assert.equal(HugeCubeModel.restore(h.state).colorAt('F',100,100),'*');await page.reload();await camera('前','huge-');await page.locator('#huge-paint-cube').click();await paintChoice('忽略','huge-');await clickScene('huge-');assert.equal(HugeCubeModel.restore((await hugeSaved()).state).colorAt('F',100,100),'R');
+  await page.locator('#all-black').click();await page.locator('#all-black').click();await clickScene('huge-');assert.equal(HugeCubeModel.restore((await hugeSaved()).state).colorAt('F',100,100),'R');
+  await size(7);await page.setViewportSize({width:390,height:844});await page.locator('#paint-cube').click();await camera('前');await paintChoice('蓝色');await clickScene();assert.equal((await saved()).stickers[122],'b');await paintChoice('黑色');await clickScene();await clickScene();assert.equal((await saved()).stickers[122],'b');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
+  await page.screenshot({path:artifact('cube-direct-paint-mobile.png'),fullPage:true});console.log('PASS: six-face 3D painting and reversible ignore; turn tracking; reload and export/import; bulk black and recolor; drag and Esc; mutual exclusion with draw mode; 13/201 canvas; mobile.');
+ }finally{await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 (async()=>{
   process.env.CUBE_PORT='4324';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:900,height:700},deviceScaleFactor:2}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4324');
     const results=await page.evaluate(()=>{

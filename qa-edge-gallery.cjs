@@ -1,7 +1,7 @@
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 (async()=>{
   process.env.CUBE_PORT='4323';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1050,height:760}});await page.goto('http://127.0.0.1:4323');
     await page.evaluate(()=>{
@@ -14,6 +14,6 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
         new LargeCubeView().renderScene({scene,cube,model,stickers,colors,view:{x:-25,y:-35,z:0,scale:1}});
       }
     });
-    await page.screenshot({path:process.argv[2]||'edge-gallery.png',fullPage:true});console.log('Saved edge gallery.');
+    await page.screenshot({path:process.argv[2]||artifact('edge-gallery.png'),fullPage:true});console.log('Saved edge gallery.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,1050 @@
+{
+  "time": "2026-12-25T10:05:50.316Z",
+  "results": [
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.06712621176564826
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.06712621176564826
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.0671262117656483
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.0671262117656483
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.04794729411832019
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "actual": {
+        "index": 1,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.04794729411832019
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "actual": {
+        "index": 1,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.04794729411832023
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "actual": {
+        "index": 1,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 0,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.04794729411832023
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "actual": {
+        "index": 1,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.06712621176564826
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.06712621176564826
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.0671262117656483
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.0671262117656483
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.04794729411832019
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "actual": {
+        "index": 1,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.04794729411832019
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "actual": {
+        "index": 1,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.04794729411832023
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "actual": {
+        "index": 1,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": 37,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.04794729411832023
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "actual": {
+        "index": 1,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.06712621176564826
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.06712621176564826
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.0671262117656483
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": 1
+      },
+      "actual": {
+        "index": 0,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.0671262117656483
+        ]
+      ],
+      "expected": {
+        "index": 0,
+        "turns": -1
+      },
+      "actual": {
+        "index": 0,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.04794729411832019
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "actual": {
+        "index": 1,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          0.05394070588311026
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          -0.04794729411832019
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "actual": {
+        "index": 1,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": false,
+      "first": "1",
+      "second": "12",
+      "contacts": [
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.04794729411832023
+        ],
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": -1
+      },
+      "actual": {
+        "index": 1,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "megaminx",
+      "roll": -83,
+      "reverse": true,
+      "first": "12",
+      "second": "1",
+      "contacts": [
+        [
+          -0.013314791228132151,
+          1.1673415110528516,
+          -0.05394070588311021
+        ],
+        [
+          0.026629582456264303,
+          1.159112517520757,
+          0.04794729411832023
+        ]
+      ],
+      "expected": {
+        "index": 1,
+        "turns": 1
+      },
+      "actual": {
+        "index": 1,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 0,
+      "reverse": false,
+      "first": "2",
+      "second": "11",
+      "contacts": [
+        [
+          0.6967437490583261,
+          -0.5333333333333333,
+          -0.20113259553750687
+        ],
+        [
+          0.7439191070674837,
+          -0.5096296296296297,
+          -0.20322772674102257
+        ]
+      ],
+      "expected": {
+        "index": 6,
+        "turns": 1
+      },
+      "actual": {
+        "index": 6,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 0,
+      "reverse": true,
+      "first": "11",
+      "second": "2",
+      "contacts": [
+        [
+          0.7439191070674837,
+          -0.5096296296296297,
+          -0.20322772674102257
+        ],
+        [
+          0.6967437490583261,
+          -0.5333333333333333,
+          -0.20113259553750687
+        ]
+      ],
+      "expected": {
+        "index": 6,
+        "turns": -1
+      },
+      "actual": {
+        "index": 6,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 0,
+      "reverse": false,
+      "first": "2",
+      "second": "11",
+      "contacts": [
+        [
+          0.5225578117937446,
+          -0.5333333333333333,
+          -0.5028314888437672
+        ],
+        [
+          0.5479599276448295,
+          -0.5096296296296297,
+          -0.5426389817105653
+        ]
+      ],
+      "expected": {
+        "index": 4,
+        "turns": -1
+      },
+      "actual": {
+        "index": 4,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 0,
+      "reverse": true,
+      "first": "11",
+      "second": "2",
+      "contacts": [
+        [
+          0.5479599276448295,
+          -0.5096296296296297,
+          -0.5426389817105653
+        ],
+        [
+          0.5225578117937446,
+          -0.5333333333333333,
+          -0.5028314888437672
+        ]
+      ],
+      "expected": {
+        "index": 4,
+        "turns": 1
+      },
+      "actual": {
+        "index": 4,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 37,
+      "reverse": false,
+      "first": "2",
+      "second": "11",
+      "contacts": [
+        [
+          0.6967437490583261,
+          -0.5333333333333333,
+          -0.20113259553750687
+        ],
+        [
+          0.7439191070674837,
+          -0.5096296296296297,
+          -0.20322772674102257
+        ]
+      ],
+      "expected": {
+        "index": 6,
+        "turns": 1
+      },
+      "actual": {
+        "index": 6,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 37,
+      "reverse": true,
+      "first": "11",
+      "second": "2",
+      "contacts": [
+        [
+          0.7439191070674837,
+          -0.5096296296296297,
+          -0.20322772674102257
+        ],
+        [
+          0.6967437490583261,
+          -0.5333333333333333,
+          -0.20113259553750687
+        ]
+      ],
+      "expected": {
+        "index": 6,
+        "turns": -1
+      },
+      "actual": {
+        "index": 6,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 37,
+      "reverse": false,
+      "first": "2",
+      "second": "11",
+      "contacts": [
+        [
+          0.5225578117937446,
+          -0.5333333333333333,
+          -0.5028314888437672
+        ],
+        [
+          0.5479599276448295,
+          -0.5096296296296297,
+          -0.5426389817105653
+        ]
+      ],
+      "expected": {
+        "index": 4,
+        "turns": -1
+      },
+      "actual": {
+        "index": 4,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": 37,
+      "reverse": true,
+      "first": "11",
+      "second": "2",
+      "contacts": [
+        [
+          0.5479599276448295,
+          -0.5096296296296297,
+          -0.5426389817105653
+        ],
+        [
+          0.5225578117937446,
+          -0.5333333333333333,
+          -0.5028314888437672
+        ]
+      ],
+      "expected": {
+        "index": 4,
+        "turns": 1
+      },
+      "actual": {
+        "index": 4,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": -83,
+      "reverse": false,
+      "first": "2",
+      "second": "11",
+      "contacts": [
+        [
+          0.6967437490583261,
+          -0.5333333333333333,
+          -0.20113259553750687
+        ],
+        [
+          0.7439191070674837,
+          -0.5096296296296297,
+          -0.20322772674102257
+        ]
+      ],
+      "expected": {
+        "index": 6,
+        "turns": 1
+      },
+      "actual": {
+        "index": 6,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": -83,
+      "reverse": true,
+      "first": "11",
+      "second": "2",
+      "contacts": [
+        [
+          0.7439191070674837,
+          -0.5096296296296297,
+          -0.20322772674102257
+        ],
+        [
+          0.6967437490583261,
+          -0.5333333333333333,
+          -0.20113259553750687
+        ]
+      ],
+      "expected": {
+        "index": 6,
+        "turns": -1
+      },
+      "actual": {
+        "index": 6,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": -83,
+      "reverse": false,
+      "first": "2",
+      "second": "11",
+      "contacts": [
+        [
+          0.5225578117937446,
+          -0.5333333333333333,
+          -0.5028314888437672
+        ],
+        [
+          0.5479599276448295,
+          -0.5096296296296297,
+          -0.5426389817105653
+        ]
+      ],
+      "expected": {
+        "index": 4,
+        "turns": -1
+      },
+      "actual": {
+        "index": 4,
+        "turns": -1
+      },
+      "previousResult": null,
+      "pass": true
+    },
+    {
+      "type": "pyraminx",
+      "roll": -83,
+      "reverse": true,
+      "first": "11",
+      "second": "2",
+      "contacts": [
+        [
+          0.5479599276448295,
+          -0.5096296296296297,
+          -0.5426389817105653
+        ],
+        [
+          0.5225578117937446,
+          -0.5333333333333333,
+          -0.5028314888437672
+        ]
+      ],
+      "expected": {
+        "index": 4,
+        "turns": 1
+      },
+      "actual": {
+        "index": 4,
+        "turns": 1
+      },
+      "previousResult": null,
+      "pass": true
+    }
+  ],
+  "errors": []
+}

@@ -1,12 +1,22 @@
+// The gesture toolbar replaces this legacy input in normal use.
+// Expose it only in this component test to exercise exact layers and axes;
+// pointer interactions have their own end-to-end coverage.
+async function openAxisFixture(page) {
+  await page.locator('#manual-apply').evaluate(button => {
+    const details = button.closest('details');
+    details.hidden = false;
+    details.open = true;
+  });
+}
 const assert=require('node:assert/strict');
 const Cube=require('./dist/vendor/cube');
 const {faces,applyMove}=require('./dist/core');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 (async()=>{
   process.env.CUBE_PORT='4318';
   const server=require('./server.cjs');
   await new Promise(resolve=>server.once('listening',resolve));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -17,7 +27,7 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
     const start=await page.locator('.sticker').evaluateAll(es=>es.map(e=>e.style.background).join('|'));
     await page.locator('#solve').click();
     await page.waitForFunction(()=>!document.getElementById('next').disabled,{},{timeout:30000});
-    await page.screenshot({path:'desktop-preview.png',fullPage:true});
+    await page.screenshot({path:artifact('desktop-preview.png'),fullPage:true});
     await page.locator('#next').click();
     assert.match(await page.locator('#step-count').innerText(),/^1 \/ /);
     await page.locator('#prev').click();
@@ -26,14 +36,14 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
     assert.match(await page.locator('#status').innerText(),/还原完成/);
     assert(await page.locator('.face-grid').evaluateAll(grids=>grids.every(g=>new Set([...g.children].map(e=>e.style.background)).size===1)));
     await page.locator('#demo').click();
-    await page.locator('.manual summary').click();
+    await openAxisFixture(page);
     await page.locator('#manual-axis').selectOption('Z');
     await page.locator('#manual-apply').click();
     assert.match(await page.locator('#status').innerText(),/Z 轴/);
     await page.locator('#solve').click();
     await page.waitForFunction(()=>!document.getElementById('next').disabled,{},{timeout:30000});
     await page.setViewportSize({width:390,height:844});
-    await page.screenshot({path:'mobile-preview.png',fullPage:true});
+    await page.screenshot({path:artifact('mobile-preview.png'),fullPage:true});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile must not overflow');
     await page.locator('#clear').click();await page.locator('#solve').click();
     assert.match(await page.locator('#status').innerText(),/未填写/);
@@ -75,9 +85,9 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
     await loadPattern(complex);await page.locator('#solve').click();
     await page.waitForFunction(()=>!document.getElementById('next').disabled,{},{timeout:30000});
     await page.setViewportSize({width:1360,height:1100});
-    await page.screenshot({path:'desktop-preview.png',fullPage:true});
+    await page.screenshot({path:artifact('desktop-preview.png'),fullPage:true});
     await page.setViewportSize({width:390,height:844});
-    await page.screenshot({path:'mobile-preview.png',fullPage:true});
+    await page.screenshot({path:artifact('mobile-preview.png'),fullPage:true});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'seven-color mobile palette must not overflow');
     let blackSteps=0;while(await page.locator('#next').isEnabled()){
       await page.locator('#next').click();if(++blackSteps>40)throw Error('partial plan failed to finish');
@@ -105,7 +115,7 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
     assert.equal(await page.locator('[data-face="R"] .sticker').count(),12);
     assert.equal(await page.locator('[data-face="F"] .sticker').count(),6);
     await page.locator('#demo').click();await page.locator('#black-percent').fill('50');await page.locator('#random-black').click();assert.equal(await blackCount(),26);
-    await page.locator('.manual summary').click();await page.locator('#manual-axis').selectOption('X');
+    await openAxisFixture(page);await page.locator('#manual-axis').selectOption('X');
     assert.equal(await page.locator('#manual-turn').inputValue(),'2');
     assert.equal(await page.locator('#manual-turn option:disabled').count(),2);
     const cuboidStart=await currentPattern();
@@ -116,13 +126,13 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.reload();assert.equal(await currentPattern(),cuboidStart);assert.equal(await page.locator('#size-z').inputValue(),'4');
     await page.locator('#solve').click();await page.waitForFunction(()=>!document.getElementById('next').disabled);
-    await page.setViewportSize({width:1360,height:1100});await page.screenshot({path:'desktop-preview.png',fullPage:true});
-    await page.setViewportSize({width:390,height:844});await page.screenshot({path:'mobile-preview.png',fullPage:true});
+    await page.setViewportSize({width:1360,height:1100});await page.screenshot({path:artifact('desktop-preview.png'),fullPage:true});
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:artifact('mobile-preview.png'),fullPage:true});
     let cuboidSteps=0;while(await page.locator('#next').isEnabled()){await page.locator('#next').click();if(++cuboidSteps>50)throw Error('cuboid must restore from recorded scramble');}
     assert.match(await page.locator('#status').innerText(),/所有非黑色格子都已归位/);
     assert(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('cube-step-v1'));const m=new Cuboid.CuboidModel(s.dimensions);return m.isSolved(s.stickers.map(c=>c==='k'?'*':CubeCore.faces[s.centers.indexOf(c)]).join(''));}));
     await applySize([4,4,4]);await page.locator('#demo').click();
-    await page.locator('.manual summary').click();await page.locator('#manual-axis').selectOption('X');await page.locator('#manual-layer').selectOption('1');await page.locator('#manual-turn').selectOption('');await page.locator('#manual-apply').click();
+    await openAxisFixture(page);await page.locator('#manual-axis').selectOption('X');await page.locator('#manual-layer').selectOption('1');await page.locator('#manual-turn').selectOption('');await page.locator('#manual-apply').click();
     await page.locator('#black-percent').fill('25');await page.locator('#random-black').click();assert.equal(await blackCount(),24);
     await page.locator('#solve').click();await page.waitForFunction(()=>!document.getElementById('next').disabled);
     let bigSteps=0;while(await page.locator('#next').isEnabled()){await page.locator('#next').click();if(++bigSteps>50)throw Error('4x4 restoration must finish');}

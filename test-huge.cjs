@@ -2,12 +2,33 @@ const assert=require('node:assert/strict');
 const {CuboidModel}=require('./dist/cuboid');
 const {HugeCubeModel,MAX_DIMENSION,dimensions,quantity,count,faces}=require('./dist/huge-model');
 let seed=11927;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+function fixedMoves(exact){
+  const dims=exact.dims,lazy=new HugeCubeModel(dims);
+  // HugeCubeModel keeps a fixed cuboid. The explicit renderer also allows
+  // shape-changing turns and off-body lattice layers for same-parity edges.
+  const legal=[];
+  for(const move of exact.legalMoves()){
+    const axis='XYZ'.indexOf(move.axis);
+    if(move.layer<0||move.layer>=dims[axis]){
+      assert.throws(()=>lazy.normalize(move),/层号/);
+    }else if(dims[(axis+1)%3]!==dims[(axis+2)%3]&&Math.abs(move.turns)!==2){
+      assert.throws(()=>lazy.normalize(move),/180/);
+    }else{
+      assert.deepEqual(lazy.normalize(move),move);
+      legal.push(move);
+    }
+  }
+  assert.equal(legal.length,dims.reduce((n,size,i)=>n+size*(dims[(i+1)%3]===dims[(i+2)%3]?3:1),0));
+  return legal;
+}
 for(const dims of [[1,1,1],[2,2,2],[3,3,3],[7,7,7],[2,3,4],[1,8,2]]){
   const exact=new CuboidModel(dims),lazy=new HugeCubeModel(dims);let state=exact.solved;
   const same=()=>{for(let i=0;i<exact.cells.length;i++){const cell=exact.cells[i];assert.equal(lazy.colorAt(cell.face,cell.row,cell.col),state[i],`${dims} ${cell.face} ${cell.row},${cell.col}`);}};
-  const legal=exact.legalMoves();same();
+  const legal=fixedMoves(exact);
+  same();
   for(let i=0;i<70;i++){const move=legal[Math.floor(random()*legal.length)];state=exact.apply(state,move);lazy.apply([move]);if(i%10===0)same();}same();
-  for(let i=0;i<10;i++){const index=Math.floor(random()*state.length),cell=exact.cells[index];lazy.paint(cell.face,cell.row,cell.col,'*');state=state.slice(0,index)+'*'+state.slice(index+1);}same();
+  const editable=exact.cells.map((cell,index)=>({cell,index})).filter(({cell})=>!lazy.isLocked(cell.face,cell.row,cell.col));
+  for(let i=0;i<10&&editable.length;i++){const {cell,index}=editable[Math.floor(random()*editable.length)];lazy.paint(cell.face,cell.row,cell.col,'*');state=state.slice(0,index)+'*'+state.slice(index+1);}same();
   const saved=lazy.snapshot();const reload=HugeCubeModel.restore(JSON.parse(JSON.stringify(saved)));for(const c of exact.cells)assert.equal(reload.colorAt(c.face,c.row,c.col),lazy.colorAt(c.face,c.row,c.col));
   const answer=lazy.solution();for(const move of answer){state=exact.apply(state,move);lazy.apply([move]);}same();assert(exact.isSolved(state));assert.equal(lazy.turns.length,0);
   lazy.scramble(80,random);state=exact.solved;for(const move of lazy.turns)state=exact.apply(state,move);same();
@@ -24,7 +45,7 @@ const max=new HugeCubeModel([MAX_DIMENSION,MAX_DIMENSION,MAX_DIMENSION]);assert.
 // Embed a three-layer coordinate lattice at the actual integer boundary. Every
 // sampled color must agree after quarter/half turns, including outermost rows.
 for(const smallDims of [[3,3,3],[3,1,3]]){
-  const hugeDims=smallDims.map(n=>n===1?1:MAX_DIMENSION),huge=new HugeCubeModel(hugeDims),small=new CuboidModel(smallDims),legal=small.legalMoves();let text=small.solved;
+  const hugeDims=smallDims.map(n=>n===1?1:MAX_DIMENSION),huge=new HugeCubeModel(hugeDims),small=new CuboidModel(smallDims),legal=fixedMoves(small);let text=small.solved;
   for(let i=0;i<60;i++){const m=legal[Math.floor(random()*legal.length)],a=['X','Y','Z'].indexOf(m.axis),layer=smallDims[a]===1?0:m.layer===0?0:m.layer===2?MAX_DIMENSION-1:(MAX_DIMENSION-1)/2;huge.apply([{...m,layer}]);text=small.apply(text,m);
     for(const cell of small.cells){const [rows,cols]=small.shapes[cell.face],[hr,hc]=huge.shapes[cell.face];assert.equal(huge.colorAt(cell.face,rows===1?0:cell.row*(hr-1)/(rows-1),cols===1?0:cell.col*(hc-1)/(cols-1)),text[small.offsets[cell.face]+cell.index]);}
   }
