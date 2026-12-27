@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),{CuboidModel}=require('./dist/cuboid'),{HugeCubeModel,MAX_DIMENSION}=require('./dist/huge-model');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 (async()=>{
  process.env.CUBE_PORT='4333';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
- try{browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4333');
+ try{browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4333');
  const colors=['w','r','g','y','o','b'],faces=['U','R','F','D','L','B'];
  async function fixture(n,list){const model=new CuboidModel([n,n,n]);let text=model.solved;for(const m of list)text=model.apply(text,m);await page.evaluate(data=>{localStorage.removeItem('cube-huge-active');localStorage.setItem('cube-step-v1',JSON.stringify(data));},{dimensions:model.dims,centers:colors,stickers:[...text].map(c=>colors[faces.indexOf(c)]),history:list.map(m=>model.normalize(m)),animationEnabled:false});await page.reload();return text;}
  const current=()=>page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('cube-step-v1'));return s.stickers.map(c=>'URFDLB'[s.centers.indexOf(c)]).join('');});

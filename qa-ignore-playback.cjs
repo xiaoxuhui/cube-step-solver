@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 (async()=>{
  process.env.CUBE_PORT='4350';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4350');
+  browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4350');
   const saved=prefix=>page.evaluate(p=>JSON.parse(localStorage.getItem(p?'cube-huge-v1':'cube-step-v1')),prefix),library=()=>page.evaluate(()=>localStorage.getItem('cube-route-library-v1'));
   async function stroke(prefix){const scene=page.locator(prefix?'#huge-canvas':'#scene');await scene.scrollIntoViewIfNeeded();const r=await scene.boundingBox(),x=r.x+r.width/2,y=r.y+r.height*.49;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+48,{steps:8});await page.mouse.up();await page.waitForFunction(p=>!document.getElementById(p+'draw-turn').disabled,prefix);}
   async function directClick(prefix){const scene=page.locator(prefix?'#huge-canvas':'#scene');await scene.scrollIntoViewIfNeeded();const r=await scene.boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height*.49);}

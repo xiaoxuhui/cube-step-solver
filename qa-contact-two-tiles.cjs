@@ -1,6 +1,6 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),{fixtures}=require('./contact-fixtures.cjs'),{chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{fixtures}=require('./contact-fixtures.cjs'),{launch,artifact}=require('./browser-support.cjs');
 (async()=>{process.env.CUBE_PORT='4377';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;const report=[],errors=[];try{
- browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+ browser=await launch({headless:true,args:['--no-proxy-server']});
  for(const type of ['megaminx','pyraminx']){
   const p=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'});p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:4377');await p.locator('[data-puzzle-type='+type+']').click();await p.locator('#poly-animation').uncheck();
   for(const roll of [0,37,-83]){
@@ -22,5 +22,5 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{fixtures}=requ
    }
   }await p.close();
  }
- assert.deepEqual(errors,[]);fs.writeFileSync('dist/contact-two-tiles-report.json',JSON.stringify({time:new Date().toISOString(),results:report,errors},null,2));console.log('PASS '+report.length+' real cross-face contact gestures: same cell pairs select different native axes by contact direction; reverse, three camera rolls, contact coordinates, locking and undo; all rejected by the former face-normal method.');
+ assert.deepEqual(errors,[]);fs.writeFileSync(artifact('contact-two-tiles-report.json'),JSON.stringify({time:new Date().toISOString(),results:report,errors},null,2));console.log('PASS '+report.length+' real cross-face contact gestures: same cell pairs select different native axes by contact direction; reverse, three camera rolls, contact coordinates, locking and undo; all rejected by the former face-normal method.');
  }finally{await browser?.close();server.closeAllConnections();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

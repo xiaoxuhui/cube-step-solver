@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
 (async()=>{
   process.env.CUBE_PORT='4319';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto('http://127.0.0.1:4319');
@@ -43,8 +43,8 @@ const {CuboidModel}=require('./dist/cuboid');
     await setSpeed(30);const largeStart=await saved();await page.locator('#next').click();await page.waitForFunction(()=>!document.getElementById('prev').disabled);await page.locator('#reset-run').click();assert.deepEqual((await saved()).stickers,largeStart.stickers);
     await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert(await page.locator('.paint-count').evaluateAll(es=>es.every(e=>e.getBoundingClientRect().width<=e.parentElement.getBoundingClientRect().width)),'large color counts must fit their buttons');
-    await page.screenshot({path:'run-mobile-preview.png',fullPage:true});
-    await page.setViewportSize({width:1360,height:1100});await page.screenshot({path:'run-desktop-preview.png',fullPage:true});
+    await page.screenshot({path:artifact('run-mobile-preview.png'),fullPage:true});
+    await page.setViewportSize({width:1360,height:1100});await page.screenshot({path:artifact('run-desktop-preview.png'),fullPage:true});
     assert.deepEqual(errors,[]);console.log('PASS: large-size one-step/reset and responsive canvas layout.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

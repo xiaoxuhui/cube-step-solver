@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid.js'),{HugeCubeModel,MAX_DIMENSION}=require('./dist/huge-model.js');
 (async()=>{
  const huge=new HugeCubeModel(Array(3).fill(MAX_DIMENSION)),middle=Math.floor(MAX_DIMENSION/2);assert(huge.fixedCenters);huge.fillBlack();huge.paint('F',middle,middle,'F');assert.equal(huge.colorAt('F',middle,middle),'F');
  process.env.CUBE_PORT='4347';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4347');
+  browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4347');
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1'))),faces=['U','R','F','D','L','B'],names=['白','红','绿','黄','橙','蓝'];async function size(n){for(const a of ['x','y','z'])await page.locator('#size-'+a).fill(String(n));await page.locator('#apply-size').click();}
   for(const n of [7,3]){
    await size(n);const targets=(await saved()).centers;await page.locator('#all-black').click();assert((await saved()).stickers.every(c=>c==='k'));const model=new CuboidModel([n,n,n]);assert(model.fixedCenters);assert(model.cells.every(c=>!c.locked));

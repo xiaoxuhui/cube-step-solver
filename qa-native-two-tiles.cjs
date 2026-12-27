@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{launch,artifact}=require('./browser-support.cjs');
 // Fixed, adjacent material polygons. Expected moves are native layer tokens,
 // never obtained from the gesture classifier. Reverse strokes must invert them.
 const fixtures=[
@@ -17,7 +17,7 @@ const fixtures=[
  {type:'compound',order:3,expected:{body:0,axis:'X',layer:2,turns:-1}}
 ];
 (async()=>{process.env.CUBE_PORT='4375';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;const report=[];try{
- browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+ browser=await launch({headless:true,args:['--no-proxy-server']});
  const errors=[];
  for(const fixture of fixtures.filter(f=>!process.env.PAIR_TYPE||f.type===process.env.PAIR_TYPE)){
  const p=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'});p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:4375');await p.locator('[data-puzzle-type='+fixture.type+']').click();
@@ -56,5 +56,5 @@ const fixtures=[
  report.push({type:fixture.type,order:fixture.order,reverse,expected,pass:true});
  }await p.close();
  }
- assert.deepEqual(errors,[]);fs.writeFileSync('dist/native-two-tiles-report.json',JSON.stringify({time:new Date().toISOString(),results:report,errors},null,2));console.log('PASS '+report.length+' real pointer operations: '+[...new Set(report.map(r=>r.type))].join(', ')+'; high orders, tips, inner layers, reverse, one-cell refusal, second-cell locking, undo.');
+ assert.deepEqual(errors,[]);fs.writeFileSync(artifact('native-two-tiles-report.json'),JSON.stringify({time:new Date().toISOString(),results:report,errors},null,2));console.log('PASS '+report.length+' real pointer operations: '+[...new Set(report.map(r=>r.type))].join(', ')+'; high orders, tips, inner layers, reverse, one-cell refusal, second-cell locking, undo.');
  }finally{await browser?.close();server.closeAllConnections();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

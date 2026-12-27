@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
 (async()=>{
   process.env.CUBE_PORT='4325';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4325');
     const fixture=dims=>{
@@ -25,7 +25,7 @@ const {CuboidModel}=require('./dist/cuboid');
     assert(await page.locator('#parallel-enabled').isChecked());assert.equal(await page.locator('#prev').innerText(),'上一组');assert.equal(await page.locator('#next').innerText(),'执行下一组');assert.match(await page.locator('#speed-value').innerText(),/组\/秒/);
     const result=await page.evaluate(()=>window.solutions.at(-1)),expected=first.model.parallelGroups(result.moves);assert.deepEqual(result.groups,expected);assert(expected[0].length>1);assert(expected.length<result.moves.length);
     const start=await pattern();await page.locator('#next').click();await page.waitForFunction(()=>window.parallelFrames.some(f=>f.t>.1&&f.t<.9),{},{polling:10});
-    assert.equal(await page.locator('.turn-layer').count(),expected[0].length);await page.screenshot({path:'parallel-mid-turn.png',fullPage:true});await page.waitForFunction(()=>!document.getElementById('prev').disabled);
+    assert.equal(await page.locator('.turn-layer').count(),expected[0].length);await page.screenshot({path:artifact('parallel-mid-turn.png'),fullPage:true});await page.waitForFunction(()=>!document.getElementById('prev').disabled);
     assert.equal(await pattern(),first.model.applyGroup(start,expected[0]));await page.locator('#prev').click();await page.waitForFunction(()=>!document.getElementById('next').disabled);assert.equal(await pattern(),start);
     await page.locator('#next').click();await page.waitForFunction(()=>!document.getElementById('prev').disabled);const partial=await pattern();
     await page.locator('#parallel-enabled').uncheck();assert.equal(await pattern(),partial,'turning off parallel must retain the actual state');assert.equal(await page.locator('#next').innerText(),'执行下一步');
@@ -40,7 +40,7 @@ const {CuboidModel}=require('./dist/cuboid');
     assert.equal(await pattern(),large.model.applyGroup(large.text,largeResult.groups[0]));assert((await page.evaluate(()=>window.parallelFrames)).some(f=>f.layers.length>1&&f.t>0&&f.t<1));
     await page.locator('#prev').click();await page.waitForFunction(()=>!document.getElementById('next').disabled);assert.equal(await pattern(),large.text);
     await page.locator('#animation-enabled').uncheck();await speed(120);await page.locator('#run').click();await page.waitForFunction(()=>document.getElementById('next').textContent==='已完成还原');assert(large.model.isSolved(await pattern()));
-    await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'parallel-mobile-preview.png',fullPage:true});assert.deepEqual(errors,[]);
+    await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:artifact('parallel-mobile-preview.png'),fullPage:true});assert.deepEqual(errors,[]);
     console.log('PASS: multiple canvas layers and unfolded face strips animate together; full grouped solve, undo, persisted option and mobile layout.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

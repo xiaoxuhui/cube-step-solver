@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 (async()=>{
  process.env.CUBE_PORT='4340';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  browser=await launch({headless:true,args:['--no-proxy-server']});
   const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4340');
   const original=await page.evaluate(()=>localStorage.getItem('cube-step-v1'));
   for(const type of ['mirror','megaminx','pyraminx']){
@@ -18,10 +18,10 @@ const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-run
    const roll=await page.evaluate(()=>SpecialPuzzleApp.snapshot().view.roll);await page.locator('[data-poly-view=cw]').click();assert.equal(await page.evaluate(()=>SpecialPuzzleApp.snapshot().view.roll),roll-10);
    await page.locator('[data-puzzle-type=normal]').click();assert(await page.locator('#cube-workbench').isVisible());assert.equal(await page.evaluate(()=>localStorage.getItem('cube-step-v1')),original);
   }
-  await page.locator('[data-puzzle-type=mirror]').click();await page.locator('#poly-animation').uncheck();await page.locator('#poly-speed').fill('120');await page.locator('#poly-speed').press('Tab');for(const index of [2,0,1,5,3,0,4])await page.locator('[data-poly-move="'+index+'"]').click();await page.waitForFunction(()=>!document.getElementById('poly-formula').disabled);await page.locator('#poly-formula').click();await page.waitForFunction(()=>SpecialPuzzleApp.snapshot().mode==='formula',null,{timeout:30000});await page.locator('#poly-run').click();await page.waitForFunction(()=>SpecialPuzzleApp.isSolved(),null,{timeout:30000});await page.locator('.poly-preview').screenshot({path:'D:/soft/cube-types-mirror.png'});
-  await page.locator('[data-puzzle-type=pyraminx]').click();await page.locator('.poly-preview').screenshot({path:'D:/soft/cube-types-pyraminx.png'});
-  await page.locator('[data-puzzle-type=megaminx]').click();await page.locator('#special-workbench').screenshot({path:'D:/soft/cube-types-desktop.png'});
-  await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await page.locator('#special-workbench').screenshot({path:'D:/soft/cube-types-mobile.png'});
+  await page.locator('[data-puzzle-type=mirror]').click();await page.locator('#poly-animation').uncheck();await page.locator('#poly-speed').fill('120');await page.locator('#poly-speed').press('Tab');for(const index of [2,0,1,5,3,0,4])await page.locator('[data-poly-move="'+index+'"]').click();await page.waitForFunction(()=>!document.getElementById('poly-formula').disabled);await page.locator('#poly-formula').click();await page.waitForFunction(()=>SpecialPuzzleApp.snapshot().mode==='formula',null,{timeout:30000});await page.locator('#poly-run').click();await page.waitForFunction(()=>SpecialPuzzleApp.isSolved(),null,{timeout:30000});await page.locator('.poly-preview').screenshot({path:artifact('cube-types-mirror.png')});
+  await page.locator('[data-puzzle-type=pyraminx]').click();await page.locator('.poly-preview').screenshot({path:artifact('cube-types-pyraminx.png')});
+  await page.locator('[data-puzzle-type=megaminx]').click();await page.locator('#special-workbench').screenshot({path:artifact('cube-types-desktop.png')});
+  await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await page.locator('#special-workbench').screenshot({path:artifact('cube-types-mobile.png')});
   const downloadPromise=page.waitForEvent('download');await page.locator('#backup-export').click();const download=await downloadPromise;const stream=await download.createReadStream();let text='';for await(const c of stream)text+=c;const data=JSON.parse(text);assert.equal(data.version,4);assert(JSON.parse(data.values['cube-types-v1']).puzzles.pyraminx);
   page.on('dialog',dialog=>dialog.accept());await page.locator('[data-puzzle-type=normal]').click();await page.locator('#backup-import').setInputFiles({name:'test-types.json',mimeType:'application/json',buffer:Buffer.from(text)});await page.waitForFunction(()=>window.SpecialPuzzleApp?.type==='megaminx');assert.equal(await page.evaluate(()=>localStorage.getItem('cube-types-v1')),data.values['cube-types-v1']);
   const legacy={format:'cube-step-backup',version:1,values:Object.fromEntries(['cube-step-v1','cube-huge-v1','cube-huge-active'].map(k=>[k,data.values[k]]))};await page.locator('#backup-import').setInputFiles({name:'legacy-cube.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});await page.waitForFunction(()=>window.SpecialPuzzleApp?.type==='normal');assert(await page.locator('#cube-workbench').isVisible());

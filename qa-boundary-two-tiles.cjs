@@ -1,6 +1,6 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{launch,artifact}=require('./browser-support.cjs');
 (async()=>{process.env.CUBE_PORT='4376';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;const report=[];try{
- browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+ browser=await launch({headless:true,args:['--no-proxy-server']});
  for(const type of ['megaminx','pyraminx']){
   const p=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'});await p.goto('http://127.0.0.1:4376');await p.locator('[data-puzzle-type='+type+']').click();await p.evaluate(()=>SpecialPuzzleApp.selectOrder(5));await p.locator('#poly-animation').uncheck();await p.evaluate(()=>{const n=SpecialPuzzleApp.model.normals[0],data=JSON.parse(RouteView.storage.getItem('cube-types-v1'));data.puzzles[SpecialPuzzleApp.type].view={x:Math.atan2(n[1],Math.hypot(n[0],n[2]))*180/Math.PI,y:-Math.atan2(n[0],n[2])*180/Math.PI,roll:0,scale:.5};RouteView.storage.setItem('cube-types-v1',JSON.stringify(data));});await p.reload();await p.locator('#poly-gesture-mode').selectOption('layer');await p.locator('#poly-draw-turn').click();const canvas=p.locator('#poly-canvas');await canvas.scrollIntoViewIfNeeded();
   const cases=await p.evaluate(type=>{
@@ -28,5 +28,5 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
    await p.mouse.up();await p.waitForFunction(()=>!SpecialPuzzleApp.locked);const snap=await p.evaluate(()=>SpecialPuzzleApp.snapshot());assert.equal(snap.cursor,1);assert.deepEqual(snap.records[0],c.expected);await p.locator('#poly-prev').click();await p.waitForFunction(()=>!SpecialPuzzleApp.locked);report.push({type,mode:'layer',...c,actual,pass:true});
   }await p.close();
  }
- fs.writeFileSync('dist/boundary-two-tiles-report.json',JSON.stringify({time:new Date().toISOString(),results:report},null,2));console.log('PASS '+report.length+' real near-vertex strokes on megaminx and pyraminx; the old 2px sampler skipped the second tile in every fixture.');
+ fs.writeFileSync(artifact('boundary-two-tiles-report.json'),JSON.stringify({time:new Date().toISOString(),results:report},null,2));console.log('PASS '+report.length+' real near-vertex strokes on megaminx and pyraminx; the old 2px sampler skipped the second tile in every fixture.');
  }finally{await browser?.close();server.closeAllConnections();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

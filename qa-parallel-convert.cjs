@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid.js'),{HugeCubeModel}=require('./dist/huge-model.js'),Routes=require('./dist/route-library.js');
 (async()=>{
  const records=[[{axis:'X',layer:0,turns:1}],[{axis:'X',layer:2,turns:-1}],[{axis:'X',layer:1,turns:1}],[{axis:'Y',layer:0,turns:1}],[{axis:'Y',layer:2,turns:1}]];
@@ -7,7 +7,7 @@ const {CuboidModel}=require('./dist/cuboid.js'),{HugeCubeModel}=require('./dist/
  for(let cursor=0;cursor<=records.length;cursor++){const m=new CuboidModel(),next=Routes.parallelJournal({records,cursor},m),apply=groups=>groups.reduce((s,g)=>m.applyGroup(s,g),m.solved);assert.equal(apply(next.records),apply(records));assert.equal(apply(next.records.slice(0,next.cursor)),apply(records.slice(0,cursor)));}
  assert.equal(Routes.parallelJournal({records:[[{axis:'X',layer:0,turns:1}],[{axis:'X',layer:0,turns:-1}]],cursor:0},new CuboidModel()).records.length,0);
  process.env.CUBE_PORT='4352';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
- try{browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4352');
+ try{browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4352');
  const colors=['w','r','g','y','o','b'],faces='URFDLB';
  for(const kind of ['normal','huge']){
   const n=kind==='normal'?7:201,model=kind==='normal'?new CuboidModel([n,n,n]):new HugeCubeModel([n,n,n]),j={records,cursor:2};let snapshot;

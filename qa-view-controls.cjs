@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 (async()=>{
  process.env.CUBE_PORT='4338';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
- try{browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4338');
+ try{browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4338');
  const saved=key=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key||'cube-step-v1');
  const point=async cell=>{const r=await page.locator(`#cube .tile[data-cell="${cell}"]`).boundingBox(),scroll=await page.evaluate(()=>({x:scrollX,y:scrollY}));return {x:r.x+r.width/2+scroll.x,y:r.y+r.height/2+scroll.y};};
  const click=async(d,count=1)=>{for(let i=0;i<count;i++)await page.locator(`[data-view-adjust="${d}"]:visible`).click();};

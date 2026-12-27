@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {HugeCubeModel,MAX_DIMENSION,faces,count}=require('./dist/huge-model');
 (async()=>{
   process.env.CUBE_PORT='4327';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4327');
     const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')));
@@ -27,7 +27,7 @@ const {HugeCubeModel,MAX_DIMENSION,faces,count}=require('./dist/huge-model');
     await page.locator('#huge-animation').uncheck();await page.locator('#huge-speed').fill('120');await page.locator('#huge-speed').press('Tab');await page.locator('#huge-run').click();await page.waitForFunction(()=>document.getElementById('huge-next').textContent==='已完成还原');assert.equal((await saved()).state.turns.length,0);assert((await state()).baselineSolved());await page.locator('#huge-reset').click();assert.deepEqual((await saved()).state,start);
     await size([201,201,201]);assert(await page.locator('#huge-workspace').isVisible());await page.locator('#huge-workspace .manual').evaluate(el=>{el.hidden=false;el.open=true;});await page.locator('#huge-manual-layer').fill('201');await page.locator('#huge-manual-apply').click();await idle();assert((await state()).turns.some(m=>m.layer===200));await page.locator('#huge-solve').click();await page.locator('#huge-next').click();await idle();assert.equal((await state()).turns.length,0);
     await size([MAX_DIMENSION,1,3]);await page.locator('#huge-workspace .manual').evaluate(el=>{el.hidden=false;el.open=true;});assert.equal(await page.locator('#huge-manual-turn').inputValue(),'2');await page.locator('#huge-manual-layer').fill(String(MAX_DIMENSION));await page.locator('#huge-manual-apply').click();await idle();assert.equal((await state()).turns[0].turns,2);
-    await page.locator('#huge-workspace .manual').evaluate(el=>{el.hidden=true;el.open=false;});await page.locator('#fill-max-size').click();await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'huge-mobile-preview.png',fullPage:true});await page.setViewportSize({width:1360,height:1100});await page.screenshot({path:'huge-desktop-preview.png',fullPage:true});
+    await page.locator('#huge-workspace .manual').evaluate(el=>{el.hidden=true;el.open=false;});await page.locator('#fill-max-size').click();await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:artifact('huge-mobile-preview.png'),fullPage:true});await page.setViewportSize({width:1360,height:1100});await page.screenshot({path:artifact('huge-desktop-preview.png'),fullPage:true});
     await size([3,3,3]);assert(await page.locator('.workspace').isVisible());assert(await page.locator('#huge-workspace').isHidden());assert.equal(await page.evaluate(()=>localStorage.getItem('cube-huge-active')),null);await page.reload();assert(await page.locator('.workspace').isVisible());assert.deepEqual(errors,[]);
     console.log('PASS: maximum-size grouped animation, previous/next, mode-switch state preservation, reset during run, fast complete restoration; 201 transition, last-layer manual turn, cuboid restrictions, phone layout and return to classic mode.');
   }finally{await browser.close();server.close();}

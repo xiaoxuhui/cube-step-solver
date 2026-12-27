@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
 const {CuboidModel}=require('./dist/cuboid.js'),{HugeCubeModel}=require('./dist/huge-model.js');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch}=require('./browser-support.cjs');
 (async()=>{
  process.env.CUBE_PORT='4342';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.goto('http://127.0.0.1:4342');await page.locator('#route-auto-save').check();
+  browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.goto('http://127.0.0.1:4342');await page.locator('#route-auto-save').check();
   const count=()=>page.evaluate(()=>JSON.parse(localStorage.getItem(RouteLibrary.key)||'{"entries":[]}').entries.length);
   async function seed(kind='normal',cursor=2,match=false){
    const m=new CuboidModel(),moves=match?[{axis:'X',layer:1,turns:-1},m.normalize('D')]:['R','U'].map(x=>m.normalize(x));let pattern=m.solved;for(const move of moves.slice(0,cursor))pattern=m.apply(pattern,move);

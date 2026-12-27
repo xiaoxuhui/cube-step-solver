@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
 (async()=>{
   process.env.CUBE_PORT='4322';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4322');
     async function size(dims){for(let i=0;i<3;i++)await page.locator('#size-'+['x','y','z'][i]).fill(String(dims[i]));await page.locator('#apply-size').click();}
@@ -19,7 +19,7 @@ const {CuboidModel}=require('./dist/cuboid');
       await page.evaluate(()=>window.netFrames=[]);await page.locator('#manual-apply').click();
       await page.waitForFunction(()=>window.netFrames.some(f=>f.progress>.15&&f.progress<.85),{},{polling:10});
       assert.equal(await page.locator('.net-motion-canvas').count(),1);assert(await page.locator('.face.is-affected').count()>0);
-      if(axis==='X')await page.locator('#net').screenshot({path:'net-mid-turn.png'});
+      if(axis==='X')await page.locator('#net').screenshot({path:artifact('net-mid-turn.png')});
       await page.waitForFunction(()=>!document.getElementById('manual-apply').disabled);
       const frames=await page.evaluate(()=>window.netFrames);assert(frames.length>=3);
       for(const frame of frames){const angle=Number(frame.group.match(/\(([-\d.]+)deg\)/)?.[1]);assert(Math.abs(angle-(axis==='Y'?-90:90)*frame.progress)<1e-3,'DOM 3D and net must share the same animation clock within CSS serialization precision');}

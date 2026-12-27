@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const Cube=require('./dist/vendor/cube');
 const {formatFace}=require('./dist/color-input');
 (async()=>{
   process.env.CUBE_PORT='4321';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});
+  const browser=await launch({headless:true,args:['--no-proxy-server']});
   try{
     const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4321');
     const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1')));
@@ -35,7 +35,7 @@ const {formatFace}=require('./dist/color-input');
     await solve();assert.match(await page.locator('#solver-method').innerText(),/置换/);
     console.log('PASS: 200x200x200 precise manual import, '+generated.scrambleCount+'-move random generation, 96000 black stickers and full verified solution in '+((Date.now()-start)/1000).toFixed(1)+'s.');
     await page.locator('#manual-colors').evaluate(el=>el.open=true);await page.locator('#input-face').selectOption('F');await page.locator('#read-face').click();
-    await page.screenshot({path:'expanded-desktop-preview.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.locator('#face-input').scrollIntoViewIfNeeded();await page.screenshot({path:'expanded-mobile-preview.png',fullPage:true});
+    await page.screenshot({path:artifact('expanded-desktop-preview.png'),fullPage:true});await page.setViewportSize({width:390,height:844});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.locator('#face-input').scrollIntoViewIfNeeded();await page.screenshot({path:artifact('expanded-mobile-preview.png'),fullPage:true});
     assert.deepEqual(errors,[]);console.log('PASS: high-speed pause/reset, large text readback and responsive layout.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

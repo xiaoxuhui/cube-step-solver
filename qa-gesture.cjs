@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid');
 (async()=>{
  process.env.CUBE_PORT='4337';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
- browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4337');
+ browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4337');
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1')));const pattern=s=>s.stickers.map(c=>CubeCoreFaces[s.centers.indexOf(c)]||'*').join('');const CubeCoreFaces=['U','R','F','D','L','B'];
  assert(await page.evaluate(()=>document.getElementById('draw-turn').closest('.view-main-tools')!==null));
  async function camera(name,prefix=''){await page.locator(`[data-camera="${name}"]`).nth(prefix?1:0).click();}
@@ -24,6 +24,6 @@ const {CuboidModel}=require('./dist/cuboid');
  const hugeEnd=await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')).state);await page.locator('#huge-reset').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('cube-huge-v1')).manualJournal.cursor===0);assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')))).state.turns.length,0);await page.locator('#huge-run').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('cube-huge-v1')).manualJournal.cursor===1&&document.getElementById('huge-run').textContent==='运行');assert.deepEqual((await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')))).state,hugeEnd);
  // The original controls must return to solving playback once a plan is calculated.
  await page.locator('#huge-solve').click();assert.equal(await page.locator('#huge-next').isDisabled(),false);await page.locator('#huge-next').click();assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')))).state.turns.length,0);await page.locator('#huge-prev').click();assert((await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')))).state.turns.length>0);assert.equal(await page.locator('#huge-manual-prev,#huge-manual-next').count(),0);
- await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await page.screenshot({path:'gesture-preview.png',fullPage:true});assert.deepEqual(errors,[]);console.log('PASS: draw mode, direction, undo/redo, branching, reload, Esc cancellation, camera orbit, canvas/huge/cuboid and mobile.');
+ await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await page.screenshot({path:artifact('gesture-preview.png'),fullPage:true});assert.deepEqual(errors,[]);console.log('PASS: draw mode, direction, undo/redo, branching, reload, Esc cancellation, camera orbit, canvas/huge/cuboid and mobile.');
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

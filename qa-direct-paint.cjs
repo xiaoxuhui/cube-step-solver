@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {chromium}=require('C:/Users/25133/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {launch,artifact}=require('./browser-support.cjs');
 const {CuboidModel}=require('./dist/cuboid.js'),{HugeCubeModel}=require('./dist/huge-model.js');
 const Backup=require('./dist/backup.js');
 (async()=>{
  process.env.CUBE_PORT='4348';const server=require('./server.cjs');await new Promise(r=>server.once('listening',r));let browser;
  try{
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4348');
+  browser=await launch({headless:true,args:['--no-proxy-server']});const page=await browser.newPage({viewport:{width:1360,height:1100},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4348');
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1'))),hugeSaved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('cube-huge-v1')));
   async function size(n){for(const a of ['x','y','z'])await page.locator('#size-'+a).fill(String(n));await page.locator('#apply-size').click();}
   async function camera(name,prefix=''){await page.locator((prefix?'#huge-workspace ':'.workspace ')+'.motion-cameras [data-camera="'+name+'"]').click();}
@@ -32,6 +32,6 @@ const Backup=require('./dist/backup.js');
   await size(201);await camera('前','huge-');await page.locator('#huge-paint-cube').click();await paintChoice('红','huge-');await clickScene('huge-');let h=await hugeSaved();assert.equal(HugeCubeModel.restore(h.state).colorAt('F',100,100),'R');await paintChoice('忽略','huge-');await clickScene('huge-');h=await hugeSaved();assert.equal(HugeCubeModel.restore(h.state).colorAt('F',100,100),'*');await page.reload();await camera('前','huge-');await page.locator('#huge-paint-cube').click();await paintChoice('忽略','huge-');await clickScene('huge-');assert.equal(HugeCubeModel.restore((await hugeSaved()).state).colorAt('F',100,100),'R');
   await page.locator('#all-black').click();await page.locator('#all-black').click();await clickScene('huge-');assert.equal(HugeCubeModel.restore((await hugeSaved()).state).colorAt('F',100,100),'R');
   await size(7);await page.setViewportSize({width:390,height:844});await page.locator('#paint-cube').click();await camera('前');await paintChoice('蓝色');await clickScene();assert.equal((await saved()).stickers[122],'b');await paintChoice('黑色');await clickScene();await clickScene();assert.equal((await saved()).stickers[122],'b');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
-  await page.screenshot({path:'D:/soft/cube-direct-paint-mobile.png',fullPage:true});console.log('PASS: six-face 3D painting and reversible ignore; turn tracking; reload and export/import; bulk black and recolor; drag and Esc; mutual exclusion with draw mode; 13/201 canvas; mobile.');
+  await page.screenshot({path:artifact('cube-direct-paint-mobile.png'),fullPage:true});console.log('PASS: six-face 3D painting and reversible ignore; turn tracking; reload and export/import; bulk black and recolor; drag and Esc; mutual exclusion with draw mode; 13/201 canvas; mobile.');
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
