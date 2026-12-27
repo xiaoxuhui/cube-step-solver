@@ -42,7 +42,17 @@
     const pad=(value,length=2)=>String(value).padStart(length,'0'),date=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate()),time=pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'-'+pad(now.getMilliseconds(),3),serial=(++exportSerial).toString(36).padStart(3,'0'),random=root.crypto?.randomUUID?.().replaceAll('-','').slice(0,12)||Math.random().toString(36).slice(2,14).padEnd(12,'0');
     return '魔方存档-'+date+'-'+time+'-'+random+'-'+serial+'.json';
   }
-  const api={keys,validate,makeFilename};if(typeof module!=='undefined')module.exports=api;
+  function writeValues(storage,values){
+    // V1 predates special puzzles. Select the ordinary/huge workspace but
+    // keep banks the archive cannot represent. Explicit null still clears.
+    if(!Object.hasOwn(values,'cube-puzzle-type'))storage.setItem('cube-puzzle-type','normal');
+    for(const key of keys){
+      if(!Object.hasOwn(values,key))continue;
+      if(values[key]===null)storage.removeItem(key);
+      else storage.setItem(key,values[key]);
+    }
+  }
+  const api={keys,validate,makeFilename,writeValues};if(typeof module!=='undefined')module.exports=api;
   if(!root.document)return;
   const status=root.document.getElementById('backup-status');
   function collect(name=makeFilename()){const values=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),active=root.RouteLibrary.current();if(active){values['cube-puzzle-type']=active.kind==='normal'||active.kind==='huge'?'normal':active.kind;if(active.kind==='normal'||active.kind==='huge')values['cube-huge-active']=active.kind==='huge'?'1':null;if(active.kind==='normal'||active.kind==='huge')values[active.kind==='normal'?'cube-step-v1':'cube-huge-v1']=JSON.stringify(active.snapshot);else if(active.kind==='compound'){values['cube-compound-v1']=JSON.stringify(active.snapshot);}else{const store=values['cube-types-v1']?JSON.parse(values['cube-types-v1']):{version:1,puzzles:{}};store.puzzles[active.kind]=active.snapshot;store.orderBanks??={};store.orderBanks[active.kind]??={};store.orderBanks[active.kind][active.snapshot.order??3]=active.snapshot;if(active.kind==='mirror'){store.mirrorOrders??={};store.mirrorOrders[active.snapshot.order??3]=active.snapshot;}values['cube-types-v1']=JSON.stringify(store);}}return {values,text:JSON.stringify({format:'cube-step-backup',version:4,values},null,2),name};}
@@ -74,13 +84,13 @@
     const input=event.target,file=input.files[0];try{
       if(!file)return;if(file.size>16*1024*1024)throw Error('存档超过 16 MiB');
       const values=validate(await file.text(),root.Cuboid.CuboidModel,root.HugeCube.HugeCubeModel);
-      if(!root.confirm('导入会替换当前魔方存档，请先导出备份。新存档会恢复所带路线库；没有路线库的旧存档会保留本机路线库。继续吗？'))return;
+      if(!root.confirm('导入会替换当前魔方存档，请先导出备份。新存档会恢复所带路线库；旧格式不包含的路线库、异形魔方及多联体记录会保留。继续吗？'))return;
       root.RouteLibrary.beforeLeave();
       const localRoutes=localStorage.getItem('cube-route-library-v1');if(localRoutes){const incoming=values['cube-route-library-v1'];values['cube-route-library-v1']=JSON.stringify(root.RouteLibrary.merge(incoming?root.RouteLibrary.validate(incoming):{version:1,entries:[]},root.RouteLibrary.validate(localRoutes)));}
       const before=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
       const backupKey='cube-step-import-backup-'+Date.now()+'-'+Math.random().toString(36).slice(2);
       localStorage.setItem(backupKey,JSON.stringify(before));
-      try {for(const k of keys){if((k==='cube-route-library-v1'||k==='cube-compound-v1')&&!(k in values))continue;if(values[k]===null||values[k]===undefined)localStorage.removeItem(k);else localStorage.setItem(k,values[k]);}}
+      try {writeValues(localStorage,values);}
       catch(error){for(const k of keys){try{if(before[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,before[k]);}catch{}}throw error;}
       root.location.reload();
     }catch(error){status.textContent='未能导入；导入前的存档备份已保留在本机（如备份无法创建则不会开始替换）。'+(error.message||'');}finally{input.value='';}
