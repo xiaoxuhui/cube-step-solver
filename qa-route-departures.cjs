@@ -18,7 +18,7 @@ const {launch}=require('./browser-support.cjs');
   async function stroke(){await page.locator('[data-camera="前"]').first().click();await page.locator('#draw-turn').click();await page.locator('#scene').scrollIntoViewIfNeeded();const r=await page.locator('#scene').boundingBox(),x=r.x+r.width/2,y=r.y+r.height*.49;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+45,{steps:6});await page.mouse.up();await page.waitForFunction(()=>!document.getElementById('draw-turn').disabled);}
   const actions=[
    ['append manual',async()=>stroke()],
-   ['paint cell',async()=>{await page.locator('#palette button').last().click();await page.locator('#net button[data-cell="0"]').click();}],
+   ['paint cell',async()=>{await page.locator('#palette button[aria-label^="红色"]').click();await page.locator('#net button[data-cell="0"]').click();}],
    ['apply face',async()=>{await page.locator('#manual-colors').evaluate(e=>e.open=true);await page.locator('#face-input').fill('K9');await page.locator('#apply-face').click();}],
    ['all black',async()=>page.locator('#all-black').click()],['random black',async()=>{await page.locator('#black-percent').fill('100');await page.locator('#random-black').click();}],
    ['clear',async()=>page.locator('#clear').click()],['mask',async()=>page.locator('#mask-empty').click()],
@@ -30,14 +30,26 @@ const {launch}=require('./browser-support.cjs');
    ['switch type',async()=>page.locator('button[data-puzzle-type=mirror]').click()],
    ['target colors',async()=>{await page.locator('#centers').evaluate(e=>e.closest('details').open=true);await page.locator('#centers select').first().selectOption('r');}]
   ];
-  for(const [name,action]of actions){const old=await seed();await action();await preserved(old);console.log('PASS departure:',name);}
+  for(const [name,action]of actions){const old=await seed();await action();
+   if(['all black','random black','mask'].includes(name)){
+     assert.equal(await count(),0,name+' must preserve the active route without creating an archive');
+     assert.equal(old.snapshot.manualJournal.records.length,2);
+     assert.deepEqual(await page.evaluate(()=>RouteLibrary.current().snapshot.manualJournal),old.snapshot.manualJournal);
+   }else await preserved(old);
+   console.log('PASS departure:',name);}
   await seed('normal',0,true);await stroke();assert.equal(await count(),0,'matching manual next stays on route');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1')).manualJournal.cursor),1);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cube-step-v1')).manualJournal.records.length),2);await page.locator('#prev').click();await page.locator('#next').click();await page.locator('#reset-run').click();await page.locator('[data-view-adjust=cw]').click();await page.locator('#run-speed-number').fill('50');await page.locator('#run-speed-number').press('Tab');assert.equal(await count(),0,'replay, reset, camera and speed stay on route');
   for(const kind of ['mirror','megaminx','pyraminx']){
-   for(const id of ['poly-shuffle','poly-solve']){const old=await seed(kind);await page.locator('#'+id).click();await preserved(old);}
+   for(const id of ['poly-shuffle','poly-solve']){const old=await seed(kind);await page.locator('#'+id).click();
+    await preserved(old);}
    const old=await seed(kind);await page.locator('[data-poly-move="4"]').click();await preserved(old);await seed(kind,0);await page.locator('[data-poly-move="0"]').click();assert.equal(await count(),0);assert.equal(await page.evaluate(()=>SpecialPuzzleApp.snapshot().records.length),2);
   }
-  for(const id of ['all-black','huge-clear','huge-solve']){const old=await seed('huge');await page.locator('#'+id).click();await preserved(old);}
-  const before=await seed();await page.evaluate(()=>{window.originalSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='cube-route-library-v1')throw new DOMException('Quota exceeded','QuotaExceededError');return originalSet.call(this,k,v);};});await page.locator('#all-black').click();assert.equal(await count(),0);assert.deepEqual(await page.evaluate(()=>RouteLibrary.current().snapshot.stickers),before.snapshot.stickers);assert.deepEqual(await page.evaluate(()=>RouteLibrary.current().snapshot.manualJournal),before.snapshot.manualJournal);await page.evaluate(()=>Storage.prototype.setItem=originalSet);
+  for(const id of ['all-black','huge-clear','huge-solve']){const old=await seed('huge');await page.locator('#'+id).click();
+    if(id==='all-black'){
+      assert.equal(await count(),0);
+      assert.equal(old.snapshot.manualJournal.records.length,2);
+     assert.deepEqual(await page.evaluate(()=>RouteLibrary.current().snapshot.manualJournal),old.snapshot.manualJournal);
+    }else await preserved(old);}
+  const before=await seed();await page.evaluate(()=>{window.originalSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='cube-route-library-v1')throw new DOMException('Quota exceeded','QuotaExceededError');return originalSet.call(this,k,v);};});await page.locator('#clear').click();assert.equal(await count(),0);assert.deepEqual(await page.evaluate(()=>RouteLibrary.current().snapshot.stickers),before.snapshot.stickers);assert.deepEqual(await page.evaluate(()=>RouteLibrary.current().snapshot.manualJournal),before.snapshot.manualJournal);await page.evaluate(()=>Storage.prototype.setItem=originalSet);
   const preImport=await seed(),input={format:'cube-step-backup',version:3,values:{'cube-step-v1':null,'cube-huge-v1':null,'cube-huge-active':null,'cube-types-v1':null,'cube-puzzle-type':'normal','cube-route-library-v1':JSON.stringify({version:1,entries:[]})}},loaded=page.waitForEvent('load');await page.locator('#backup-import').setInputFiles({name:'empty-v3.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});await loaded;await preserved(preImport);
   assert.deepEqual(errors,[]);console.log('PASS: all route departures, forward matching, no archive for replay/view/settings, quota transaction and import merge.');
  }finally{await browser?.close();server.close();}
