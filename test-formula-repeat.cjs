@@ -11,5 +11,6 @@ test('SQ tuples keep signed numbers and nested repeat groups validate the entire
 test('malformed, adjacent, empty and excessive repetitions fail before modifying the current route',()=>{
   const a=active(),before=JSON.stringify(a);for(const s of ['()2','(R U','R U)','(R)0','(R)-1','(R)1.5','(R)1e3','(R)9007199254740993','((R)10000)10000','(R U)2F','(R)2(U)2','(R U)2+L','R\n(U)2','R (U\tF)2']){assert.throws(()=>F.compile(s,a),undefined,s);assert.equal(JSON.stringify(a),before);}
   assert.equal(F.compile('(R)10000',a).length,10000);assert.throws(()=>F.compile('(Rw)10000',a),/10000/);assert.throws(()=>F.compile('('.repeat(40)+'R'+')2'.repeat(40),a),/嵌套|10000/);
+  assert.throws(()=>F.compile('(A:x)3340',{kind:'compound',snapshot:{config:{order:3,count:2,join:'corner'},selectedBody:0}}),/10000/,'multi-body whole turns must share the same expanded-move budget');
   for(const s of ['+R','R+','R++L','R + + L'])assert.throws(()=>F.compile(s,a),/加号/);
 });
