@@ -1,7 +1,47 @@
 (function(root){
   'use strict';
   const axes=['X','Y','Z'],front={x:0,y:0,z:0,roll:0},limit=10000;
-  function words(text){if(typeof text!=='string'||!text.trim())throw Error('请输入公式，例如 R U R\' U\'。');if(text.length>200000)throw Error('公式过长，请拆分输入。');const s=text.trim().replaceAll('　',' ').replaceAll('’',"'").replaceAll('′',"'");if(/[\t\r\n]/.test(s))throw Error('每条指令之间必须用空格分隔，不能用换行或 Tab。');let depth=0,out='';for(const c of s){if(c==='(')depth++;if(c===')')depth--;if(c==='+'&&depth===0){out=out.trimEnd()+'+';continue;}if(c===' '&&depth===0&&out.endsWith('+'))continue;out+=c;}const tokens=out.split(/ +/);if(tokens.length>limit)throw Error('一次最多输入 10000 组指令。');return tokens;}
+  function words(text){
+    if(typeof text!=='string'||!text.trim())throw Error('请输入公式，例如 R U R\' U\'。');
+    if(text.length>200000)throw Error('公式过长，请拆分输入。');
+    const s=text.trim().replaceAll('　',' ').replaceAll('’',"'").replaceAll('′',"'");
+    if(/[\t\r\n]/.test(s))throw Error('每条指令之间必须用空格分隔，不能用换行或 Tab。');
+    let at=0;
+    const spaces=()=>{const start=at;while(s[at]===' ')at++;return at>start;};
+    const append=(out,list)=>{if(out.length+list.length>limit)throw Error('括号展开后一次最多输入 10000 组指令。');out.push(...list);};
+    function unit(depth){
+      if(at>=s.length||s[at]==='+'||s[at]===')')throw Error('加号两侧必须是完整指令，不能连续或单独使用加号。');
+      if(s[at]==='('){
+        const tuple=/^\([+-]?\d+[,，][+-]?\d+\)/.exec(s.slice(at));
+        if(tuple){at+=tuple[0].length;return {list:[tuple[0]],group:false};}
+        if(depth>=32)throw Error('括号最多嵌套 32 层，请拆分公式。');
+        at++;const inner=sequence(depth+1,true);if(s[at]!==')')throw Error('公式括号不匹配。');at++;
+        if(!inner.length)throw Error('重复组不能为空。');
+        const suffix=/^\d+/.exec(s.slice(at));let times=1;
+        if(suffix){times=Number(suffix[0]);at+=suffix[0].length;}
+        if(!Number.isSafeInteger(times)||times<1||times>limit||at<s.length&&![' ',')','+'].includes(s[at]))throw Error('括号后的重复次数必须是 1 到 10000 的正整数；步骤之间必须用空格分隔。');
+        if(inner.length>Math.floor(limit/times))throw Error('括号展开后一次最多输入 10000 组指令。');
+        const list=[];for(let i=0;i<times;i++)append(list,inner);return {list,group:true};
+      }
+      const start=at;while(at<s.length&&![' ','+','(',')'].includes(s[at]))at++;
+      return {list:[s.slice(start,at)],group:false};
+    }
+    function sequence(depth,nested){
+      const out=[];spaces();
+      while(at<s.length&&s[at]!==')'){
+        const first=unit(depth);let separated=spaces(),token=first.list[0],plus=false;
+        while(s[at]==='+'){
+          if(first.group)throw Error('加号只能连接单个转动；括号重复组之间请用空格分隔。');
+          at++;spaces();const next=unit(depth);if(next.group)throw Error('加号只能连接单个转动；括号重复组之间请用空格分隔。');
+          token+='+'+next.list[0];plus=true;separated=spaces();
+        }
+        append(out,plus?[token]:first.list);
+        if(at<s.length&&s[at]!==')'&&!separated)throw Error('步骤之间必须用空格分隔，括号后的数字紧接右括号。');
+      }
+      if(!nested&&at<s.length)throw Error('公式括号不匹配。');return out;
+    }
+    return sequence(0,false);
+  }
   function members(word){let depth=0,start=0;const out=[];for(let i=0;i<word.length;i++){if(word[i]==='(')depth++;if(word[i]===')')depth--;if(depth<0)throw Error('公式括号不匹配。');if(word[i]==='+'&&depth===0){out.push(word.slice(start,i));start=i+1;}}if(depth)throw Error('公式括号不匹配。');out.push(word.slice(start));if(out.some(p=>!p))throw Error('加号两侧必须是完整指令，不能连续或单独使用加号。');return out;}
   function cube(tokens,dims,shape=false){let count=0;return tokens.map((word,i)=>{
     const m=/^(?:(\d+)?([URFDLB])(w)?|([urfdlb])|([xyzXYZ])|([MES]))(2'?|')?$/.exec(word);if(!m)throw Error(`第 ${i+1} 条“${word}”无效。指令中间必须有空格，例如 R U R' U'，不能写成 RU。`);
