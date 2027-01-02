@@ -48,8 +48,14 @@
     if(!Object.hasOwn(values,'cube-puzzle-type'))storage.setItem('cube-puzzle-type','normal');
     for(const key of keys){
       if(!Object.hasOwn(values,key))continue;
-      if(values[key]===null)storage.removeItem(key);
-      else storage.setItem(key,values[key]);
+      let value=values[key];
+      if(key==='cube-types-v1'){
+        // Old archives cannot express fixed text. Preserve those display settings
+        // while still replacing the puzzle banks explicitly carried by the file.
+        try{const local=JSON.parse(storage.getItem(key)),incoming=value===null?{version:1,puzzles:{}}:JSON.parse(value);if(local?.fixedText!==undefined&&incoming.fixedText===undefined){const T=typeof module==='object'?require('./fixed-text.js'):root.FixedText;T.validate(local.fixedText);value=JSON.stringify({...incoming,fixedText:local.fixedText});}}catch{}
+      }
+      if(value===null)storage.removeItem(key);
+      else storage.setItem(key,value);
     }
   }
   const api={keys,validate,makeFilename,writeValues};if(typeof module!=='undefined')module.exports=api;
